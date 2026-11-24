@@ -1,9 +1,9 @@
 # 🎯 Jules AI Fund (TH): Daily Mission & Research Briefing
-**วันที่:** 2026-11-23 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
+**วันที่:** 2026-11-24 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
 
 ---
 
-## 🧬 Trader DNA Memory (Gen 3)
+## 🧬 Trader DNA Memory (Gen 4)
 Jules ต้องใช้กฎที่เรียนรู้มาในอดีตมาช่วยตัดสินใจเลือกลงทุน:
 - 📜 Always verify positive Q2/Q3 net profit growth before entering.
 - 📜 Avoid stocks trading within 5 days of XD dividend record date.
@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. AOT.BK** | ฿60.50 | **100** หุ้น | ฿6,050.00 | ฿58.50 (-3.3%) | ฿64.00 (Swing Target) | RSI: 48.5 | Vol: 1.2x | Swing Score: 66.6 |
-| **2. TC.BK** | ฿8.90 | **700** หุ้น | ฿6,230.00 | ฿8.60 (-3.4%) | ฿9.35 (Swing Target) | RSI: 65.9 | Vol: 1.6x | Swing Score: 66.4 |
-| **3. GULF.BK** | ฿61.25 | **100** หุ้น | ฿6,125.00 | ฿59.25 (-3.3%) | ฿64.75 (Swing Target) | RSI: 47.7 | Vol: 1.1x | Swing Score: 64.8 |
-| **4. OSP.BK** | ฿19.10 | **300** หุ้น | ฿5,730.00 | ฿18.10 (-5.2%) | ฿21.10 (2.0R) | CANSLIM Score: 63.7 | 52w Dist: -4.5% |
-| **5. BDMS.BK** | ฿20.45 | **300** หุ้น | ฿6,135.00 | ฿19.40 (-5.1%) | ฿22.50 (2.0R) | High Volume: 121,647,900 shares @ ฿20.45 |
-| **6. TTB.BK** | ฿2.68 | **2,600** หุ้น | ฿6,968.00 | ฿2.54 (-5.2%) | ฿2.96 (2.0R) | High Volume: 120,481,100 shares @ ฿2.68 |
+| **1. GULF.BK** | ฿59.75 | **100** หุ้น | ฿5,975.00 | ฿56.75 (-5.0%) | ฿65.75 (2.0R) | CANSLIM Score: 71.0 | 52w Dist: -12.8% |
+| **2. QHHRREIT.BK** | ฿8.22 | **800** หุ้น | ฿6,576.00 | ฿7.95 (-3.3%) | ฿8.65 (Swing Target) | RSI: 58.4 | Vol: 4.4x | Swing Score: 64.9 |
+| **3. OSP.BK** | ฿19.10 | **300** หุ้น | ฿5,730.00 | ฿18.10 (-5.2%) | ฿21.10 (2.0R) | CANSLIM Score: 63.7 | 52w Dist: -4.5% |
+| **4. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
+| **5. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
+| **6. GPSC.BK** | ฿50.50 | **100** หุ้น | ฿5,050.00 | ฿48.50 (-4.0%) | ฿54.25 (Swing Target) | RSI: 47.3 | Vol: 1.0x | Swing Score: 68.6 |
 
 ---
 
@@ -48,46 +48,33 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: AOT.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_AOT.yaml
-action: buy
-symbol: "AOT.BK"
-market: "TH"
-shares: 100
-entry_price: 60.50
-stop_price: 58.50
-target_price: 64.00
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 2: TC.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_TC.yaml
-action: buy
-symbol: "TC.BK"
-market: "TH"
-shares: 700
-entry_price: 8.90
-stop_price: 8.60
-target_price: 9.35
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 3: GULF.BK
+# Order Template 1: GULF.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GULF.yaml
 action: buy
 symbol: "GULF.BK"
 market: "TH"
 shares: 100
-entry_price: 61.25
-stop_price: 59.25
-target_price: 64.75
+entry_price: 59.75
+stop_price: 56.75
+target_price: 65.75
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 4: OSP.BK
+# Order Template 2: QHHRREIT.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_QHHRREIT.yaml
+action: buy
+symbol: "QHHRREIT.BK"
+market: "TH"
+shares: 800
+entry_price: 8.22
+stop_price: 7.95
+target_price: 8.65
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 3: OSP.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_OSP.yaml
 action: buy
 symbol: "OSP.BK"
@@ -100,27 +87,40 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 5: BDMS.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BDMS.yaml
+# Order Template 4: IRPC.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IRPC.yaml
 action: buy
-symbol: "BDMS.BK"
+symbol: "IRPC.BK"
 market: "TH"
-shares: 300
-entry_price: 20.45
-stop_price: 19.40
-target_price: 22.50
+shares: 2400
+entry_price: 2.88
+stop_price: 2.72
+target_price: 3.20
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 6: TTB.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_TTB.yaml
+# Order Template 5: GUNKUL.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GUNKUL.yaml
 action: buy
-symbol: "TTB.BK"
+symbol: "GUNKUL.BK"
 market: "TH"
-shares: 2600
-entry_price: 2.68
-stop_price: 2.54
-target_price: 2.96
+shares: 1800
+entry_price: 3.84
+stop_price: 3.64
+target_price: 4.24
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 6: GPSC.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GPSC.yaml
+action: buy
+symbol: "GPSC.BK"
+market: "TH"
+shares: 100
+entry_price: 50.50
+stop_price: 48.50
+target_price: 54.25
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
