@@ -1,5 +1,5 @@
 # 🎯 Jules AI Fund (TH): Daily Mission & Research Briefing
-**วันที่:** 2026-11-24 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
+**วันที่:** 2026-11-25 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
 
 ---
 
@@ -27,11 +27,11 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **1. GULF.BK** | ฿59.75 | **100** หุ้น | ฿5,975.00 | ฿56.75 (-5.0%) | ฿65.75 (2.0R) | CANSLIM Score: 71.0 | 52w Dist: -12.8% |
-| **2. QHHRREIT.BK** | ฿8.22 | **800** หุ้น | ฿6,576.00 | ฿7.95 (-3.3%) | ฿8.65 (Swing Target) | RSI: 58.4 | Vol: 4.4x | Swing Score: 64.9 |
+| **2. CBG.BK** | ฿57.25 | **100** หุ้น | ฿5,725.00 | ฿55.25 (-3.5%) | ฿60.50 (Swing Target) | RSI: 63.8 | Vol: 2.1x | Swing Score: 65.0 |
 | **3. OSP.BK** | ฿19.10 | **300** หุ้น | ฿5,730.00 | ฿18.10 (-5.2%) | ฿21.10 (2.0R) | CANSLIM Score: 63.7 | 52w Dist: -4.5% |
-| **4. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
-| **5. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
-| **6. GPSC.BK** | ฿50.50 | **100** หุ้น | ฿5,050.00 | ฿48.50 (-4.0%) | ฿54.25 (Swing Target) | RSI: 47.3 | Vol: 1.0x | Swing Score: 68.6 |
+| **4. APP.BK** | ฿3.66 | **1,900** หุ้น | ฿6,954.00 | ฿3.54 (-3.3%) | ฿3.88 (Swing Target) | RSI: 66.0 | Vol: 1.6x | Swing Score: 62.9 |
+| **5. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
+| **6. BGRIM.BK** | ฿20.65 | **300** หุ้น | ฿6,195.00 | ฿20.00 (-3.1%) | ฿21.80 (Swing Target) | RSI: 48.3 | Vol: 1.0x | Swing Score: 70.6 |
 
 ---
 
@@ -61,15 +61,15 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 2: QHHRREIT.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_QHHRREIT.yaml
+# Order Template 2: CBG.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_CBG.yaml
 action: buy
-symbol: "QHHRREIT.BK"
+symbol: "CBG.BK"
 market: "TH"
-shares: 800
-entry_price: 8.22
-stop_price: 7.95
-target_price: 8.65
+shares: 100
+entry_price: 57.25
+stop_price: 55.25
+target_price: 60.50
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
@@ -87,7 +87,20 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 4: IRPC.BK
+# Order Template 4: APP.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_APP.yaml
+action: buy
+symbol: "APP.BK"
+market: "TH"
+shares: 1900
+entry_price: 3.66
+stop_price: 3.54
+target_price: 3.88
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 5: IRPC.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IRPC.yaml
 action: buy
 symbol: "IRPC.BK"
@@ -100,27 +113,14 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 5: GUNKUL.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GUNKUL.yaml
+# Order Template 6: BGRIM.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BGRIM.yaml
 action: buy
-symbol: "GUNKUL.BK"
+symbol: "BGRIM.BK"
 market: "TH"
-shares: 1800
-entry_price: 3.84
-stop_price: 3.64
-target_price: 4.24
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 6: GPSC.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GPSC.yaml
-action: buy
-symbol: "GPSC.BK"
-market: "TH"
-shares: 100
-entry_price: 50.50
-stop_price: 48.50
-target_price: 54.25
+shares: 300
+entry_price: 20.65
+stop_price: 20.00
+target_price: 21.80
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
