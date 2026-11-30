@@ -360,6 +360,27 @@
   <div class="logic-box" id="expRationale" style="margin-top:16px"></div>
 </div>
 
+<!-- MARKET CAPE VALUATION TREND (S&P 500 SHILLER CAPE) -->
+<div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <span>🏛️ Macro Valuation — S&P 500 Shiller CAPE (PE10) Trend</span>
+  <select id="capeMonthsSelect" onchange="loadMarketCapeTrend()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:4px 10px;border-radius:8px;font-size:.78rem">
+    <option value="60">5 ปี (5Y)</option>
+    <option value="120" selected>10 ปี (10Y)</option>
+    <option value="240">20 ปี (20Y)</option>
+    <option value="600">50 ปี (50Y)</option>
+  </select>
+</div>
+<div class="card" style="margin-bottom:32px">
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:6px 0">
+    <div><div id="capeCurrent" style="font-size:1.25rem;font-weight:800">—</div><div style="font-size:.65rem;color:var(--muted)">SHILLER CAPE</div></div>
+    <div><div id="capeZone" style="font-size:1.1rem;font-weight:700">—</div><div style="font-size:.65rem;color:var(--muted)">VALUATION ZONE</div></div>
+    <div><div id="capeMean" style="font-size:1.1rem;color:var(--cyan)">—</div><div style="font-size:.65rem;color:var(--muted)">HIST. MEAN / MEDIAN</div></div>
+    <div><div id="capePercentile" style="font-size:1.1rem;color:var(--gold)">—</div><div style="font-size:.65rem;color:var(--muted)">HIST. PERCENTILE</div></div>
+  </div>
+  <div id="capeGuidance" style="font-size:.8rem;color:var(--muted);text-align:center;margin-top:6px">กำลังโหลดข้อมูล Shiller CAPE...</div>
+  <div id="capeTrendChart" style="height:260px;width:100%;margin-top:12px"></div>
+</div>
+
 <!-- DUAL-CHECK SHORTLIST (primary recommendation) -->
 <div class="section-title" id="dualCheckSection">✅ Dual-Check Shortlist — Regime + Setup + Stage2 + RS + Earnings + Confluence + Day Bias
   <button class="guide-btn" onclick="showLegend('vcp')">📖 คู่มือ</button>

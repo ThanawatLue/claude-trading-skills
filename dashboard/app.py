@@ -1550,6 +1550,29 @@ def _lookup_earnings(symbol: str) -> dict:
     return lookup_earnings(symbol, cache=cache, ttl_hours=24.0, allow_network=True)
 
 
+@app.route("/api/valuation/<symbol>")
+def api_valuation(symbol):
+    """Return Forward P/E, Trailing P/E, and 5-Year Historical P/E Bands for chart overlays."""
+    try:
+        from dashboard.services.valuation_service import get_stock_valuation
+
+        return jsonify(get_stock_valuation(symbol, allow_network=True))
+    except Exception as e:
+        return jsonify({"ok": False, "symbol": symbol, "error": str(e)}), 500
+
+
+@app.route("/api/market-cape")
+def api_market_cape():
+    """Return S&P 500 Shiller CAPE monthly trend and historical percentile stats."""
+    try:
+        from dashboard.services.valuation_service import get_market_cape_trend
+
+        months = request.args.get("months", default=120, type=int)
+        return jsonify(get_market_cape_trend(months=months, allow_network=True))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e), "series": []}), 500
+
+
 def _lookup_bars_for_dual_check(symbol: str) -> list[dict] | None:
     """Prefer local price_bar cache for Dual-Check pattern gates (no live fetch)."""
     try:

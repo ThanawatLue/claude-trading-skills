@@ -1179,7 +1179,7 @@ function setupChartLegend(chart, container, symbol, prices, candleSeries) {
             const currencySign = currentMarket === 'TH' ? '฿' : '$';
             posSizeStr = `${shares.toLocaleString()} shares (${allocation.toFixed(1)}% / ${currencySign}${(shares * barClose).toLocaleString(undefined, {maximumFractionDigits:0})})`;
           } else {
-            posSizeStr = `<span style="color:var(--muted)">100 shs min lot exceeds risk/cap</span>`;
+            posSizeStr = `<span style="color:var(--muted)">100 shares min lot exceeds risk/cap</span>`;
           }
         }
       }
@@ -1459,6 +1459,7 @@ async function initFavChart(symbol) {
 
     setupChartLegend(chart, container, symbol, data, candleSeries);
     chart.timeScale().fitContent();
+    applyStockValuationOverlay(container, candleSeries, symbol);
   } catch (err) {
     container.innerHTML = `<span style="color:var(--red)">❌ โหลดกราฟไม่สำเร็จสำหรับ ${symbol}</span>`;
   }
@@ -1763,6 +1764,7 @@ async function loadData(at) {
     const step1 = RAW_DATA._step1_breadth || RAW_DATA.breadth;
     if (step1) renderBreadth(step1);
     if (RAW_DATA.exposure) renderExposure(RAW_DATA.exposure);
+    loadMarketCapeTrend();
     renderIBD(RAW_DATA.ibd);
     renderEarnings(RAW_DATA.earnings_trade);
     renderBreakoutPlan(RAW_DATA.breakout_plan);
@@ -2015,7 +2017,7 @@ async function loadRankedCandidates() {
               <span style="font-size:0.75rem;color:var(--muted)">คลิกที่แถวอีกครั้งเพื่อย่อ</span>
             </div>
             <div id="dcChart-${i}" class="chart-loading" style="height:360px;width:100%;border-radius:8px"></div>
-            
+
             <!-- 360° Stock Decision Card -->
             <div style="margin-top:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:8px;padding:12px">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px;flex-wrap:wrap;gap:8px">
@@ -2037,7 +2039,7 @@ async function loadRankedCandidates() {
                 </div>
                 <div style="background:rgba(0,0,0,0.2);padding:8px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.05)">
                   <div style="color:var(--muted);font-weight:600;margin-bottom:4px">POSITION SIZING (25% CAP)</div>
-                  <div style="display:flex;justify-content:space-between"><span>Rec. Shares:</span> <b style="color:var(--gold)">${recShares.toLocaleString()} shs ${currentMarket === 'TH' ? '(Lot 100)' : ''}</b></div>
+                  <div style="display:flex;justify-content:space-between"><span>Rec. Shares:</span> <b style="color:var(--gold)">${recShares.toLocaleString()} shares ${currentMarket === 'TH' ? '(Lot 100)' : ''}</b></div>
                   <div style="display:flex;justify-content:space-between"><span>Position Value:</span> <span>${curSign}${totalTradeCost.toLocaleString(undefined, {maximumFractionDigits:0})} (${allocPct.toFixed(1)}%)</span></div>
                   <div style="display:flex;justify-content:space-between"><span>Risk on Capital:</span> <span style="color:var(--red)">${curSign}${totalRiskAmt.toLocaleString(undefined, {maximumFractionDigits:0})} (${(totalRiskAmt / acct * 100).toFixed(2)}%)</span></div>
                 </div>
@@ -2204,8 +2206,132 @@ async function initGenericChart(containerId, symbol, plan = null) {
 
     setupChartLegend(chart, container, symbol, data, candleSeries);
     chart.timeScale().fitContent();
+    applyStockValuationOverlay(container, candleSeries, symbol);
   } catch(e) {
     container.innerHTML = `<span style="color:var(--red)">⚠️ โหลดกราฟไม่สำเร็จ - ${e.message}</span>`;
+  }
+}
+
+async function applyStockValuationOverlay(container, candleSeries, symbol) {
+  if (!container || !candleSeries || !symbol) return;
+  try {
+    const res = await fetch(`/api/valuation/${encodeURIComponent(symbol)}`);
+    if (!res.ok) return;
+    const v = await res.json();
+    if (!v || !v.ok) return;
+
+    // Draw 5-Year Historical P/E Price Bands on the candlestick chart
+    const bands = [
+      { price: v.implied_cheap_price, color: '#2ea44f', title: v.pe_low_band ? `5Y Cheap (${v.pe_low_band}x)` : '5Y Cheap' },
+      { price: v.implied_fair_price, color: '#d29922', title: v.pe_mean_5y ? `5Y Mean P/E (${v.pe_mean_5y}x)` : '5Y Mean P/E' },
+      { price: v.implied_expensive_price, color: '#cf222e', title: v.pe_high_band ? `5Y Exp (${v.pe_high_band}x)` : '5Y Exp' },
+    ];
+    bands.forEach(b => {
+      if (b.price && Number(b.price) > 0) {
+        candleSeries.createPriceLine({
+          price: Number(b.price),
+          color: b.color,
+          lineWidth: 1,
+          lineStyle: 3, // Dotted so it stays distinct from Entry/Stop/Target
+          axisLabelVisible: true,
+          title: b.title,
+        });
+      }
+    });
+
+    // Render compact valuation badge strip below the chart
+    let strip = container.nextElementSibling;
+    if (!strip || !strip.classList || !strip.classList.contains('valuation-strip')) {
+      strip = document.createElement('div');
+      strip.className = 'valuation-strip';
+      strip.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;margin-top:6px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:.78rem;';
+      container.insertAdjacentElement('afterend', strip);
+    }
+    const zoneColors = { CHEAP: 'var(--green)', FAIR: 'var(--gold)', EXPENSIVE: 'var(--red)', UNKNOWN: 'var(--muted)' };
+    const zCol = zoneColors[v.pe_zone] || 'var(--muted)';
+    const tPe = v.trailing_pe != null ? `${v.trailing_pe.toFixed(1)}x` : 'N/A';
+    const fPe = v.forward_pe != null ? `${v.forward_pe.toFixed(1)}x` : 'N/A';
+    const mPe = v.pe_mean_5y != null ? `${v.pe_mean_5y.toFixed(1)}x` : 'N/A';
+    const gStr = v.eps_growth_est_pct != null ? ` (${v.eps_growth_est_pct >= 0 ? '+' : ''}${v.eps_growth_est_pct.toFixed(1)}% EPS)` : '';
+    strip.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span><strong>Trailing P/E:</strong> ${tPe}</span>
+        <span><strong>Forward P/E:</strong> <span style="color:var(--cyan);font-weight:700">${fPe}</span>${gStr}</span>
+        <span><strong>5Y Mean P/E:</strong> ${mPe}</span>
+        <span style="padding:2px 8px;border-radius:999px;background:${zCol}22;color:${zCol};font-weight:700">${v.valuation_signal || v.pe_zone}</span>
+      </div>
+      <div style="color:var(--muted)">${v.verdict_th || ''}</div>
+    `;
+  } catch (_) {
+    // Non-blocking overlay
+  }
+}
+
+async function loadMarketCapeTrend() {
+  const container = document.getElementById('capeTrendChart');
+  const sel = document.getElementById('capeMonthsSelect');
+  if (!container) return;
+  const months = sel ? parseInt(sel.value || '120', 10) : 120;
+  try {
+    const res = await fetch(`/api/market-cape?months=${months}`);
+    const data = await res.json();
+    if (!data || !data.ok || !Array.isArray(data.series) || !data.series.length) {
+      document.getElementById('capeGuidance').textContent = '⚠️ ไม่สามารถโหลดข้อมูล Shiller CAPE ได้ในขณะนี้';
+      return;
+    }
+
+    const zoneColors = { CHEAP: 'var(--green)', FAIR: 'var(--cyan)', ELEVATED: 'var(--gold)', EXPENSIVE: 'var(--red)' };
+    const zCol = zoneColors[data.zone] || 'var(--text)';
+    document.getElementById('capeCurrent').textContent = `${Number(data.current_cape).toFixed(2)}x`;
+    document.getElementById('capeCurrent').style.color = zCol;
+    document.getElementById('capeZone').textContent = data.zone || '—';
+    document.getElementById('capeZone').style.color = zCol;
+    document.getElementById('capeMean').textContent = `${data.all_time_mean}x / ${data.all_time_median}x`;
+    document.getElementById('capePercentile').textContent = `${data.percentile}%`;
+    document.getElementById('capeGuidance').textContent = `As of ${data.as_of} (${data.source}) — ${data.guidance || ''}`;
+
+    if (container._resizeObserver) {
+      container._resizeObserver.disconnect();
+      delete container._resizeObserver;
+    }
+    container.innerHTML = '';
+    const theme = getChartTheme();
+    const chart = LightweightCharts.createChart(container, {
+      width: container.clientWidth || 600,
+      height: container.clientHeight || 260,
+      layout: { background: { color: theme.bg }, textColor: theme.text },
+      grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
+      timeScale: { borderColor: theme.border },
+      rightPriceScale: { borderColor: theme.border },
+    });
+    const ro = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+          chart.resize(entry.contentRect.width, entry.contentRect.height);
+        }
+      }
+    });
+    ro.observe(container);
+    container._resizeObserver = ro;
+
+    const areaSeries = chart.addAreaSeries({
+      lineColor: '#58a6ff',
+      topColor: 'rgba(88, 166, 255, 0.35)',
+      bottomColor: 'rgba(88, 166, 255, 0.02)',
+      lineWidth: 2,
+      title: 'Shiller CAPE',
+    });
+    areaSeries.setData(data.series.map(pt => ({ time: pt.time, value: pt.value })));
+
+    if (data.all_time_mean) {
+      areaSeries.createPriceLine({ price: data.all_time_mean, color: '#2ea44f', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `Mean ${data.all_time_mean}x` });
+    }
+    areaSeries.createPriceLine({ price: 25, color: '#d29922', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: 'Elevated 25x' });
+    areaSeries.createPriceLine({ price: 32, color: '#cf222e', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: 'Expensive 32x' });
+
+    chart.timeScale().fitContent();
+  } catch (err) {
+    document.getElementById('capeGuidance').textContent = `⚠️ โหลด Shiller CAPE ล้มเหลว: ${err.message}`;
   }
 }
 

@@ -29,6 +29,7 @@ dependencies = [
     "beautifulsoup4",
     "lxml",
     "statsmodels",
+    "xlrd>=2.0.2",
 ]
 
 [project.optional-dependencies]
