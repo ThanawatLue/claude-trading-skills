@@ -298,12 +298,26 @@ async function openChartInspector(symbol, meta = null) {
 
   chartEl.dataset.loaded = '';
   chartEl.dataset.symbol = symbol;
-  chartEl.innerHTML = '<div style="padding:24px;color:var(--muted);text-align:center">⏳ กำลังโหลดกราฟและ Valuation Bands…</div>';
-  const oldStrip = chartEl.nextElementSibling;
-  if (oldStrip && oldStrip.classList && oldStrip.classList.contains('valuation-strip')) {
-    oldStrip.innerHTML = `<div style="color:var(--muted)">⏳ กำลังโหลดข้อมูล P/E Valuation ของ ${symbol}…</div>`;
+  chartEl.innerHTML = '<div style="padding:32px;color:var(--muted);text-align:center">⏳ กำลังโหลดกราฟราคาขนาดใหญ่และ 5Y P/E Trend…</div>';
+  const valStrip = document.getElementById('inspectorValuationStrip');
+  if (valStrip) {
+    valStrip.innerHTML = `<div style="color:var(--muted)">⏳ กำลังโหลดข้อมูล P/E Valuation ของ ${symbol}…</div>`;
+  }
+  const peBox = document.getElementById('inspectorPeChartContainer');
+  if (peBox) {
+    peBox.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">⏳ กำลังโหลดกราฟ Trend P/E ย้อนหลัง 5 ปีของ ${symbol}…</div>`;
+  }
+  const panel = document.getElementById('chartInspectorPanel');
+  if (panel && panel.getBoundingClientRect().top < 0) {
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   if (typeof initGenericChart === 'function') {
     await initGenericChart(chartEl, symbol, plan);
+  }
+}
+
+function onTogglePeBands() {
+  if (INSPECTOR_CURRENT_SYMBOL) {
+    openChartInspector(INSPECTOR_CURRENT_SYMBOL);
   }
 }

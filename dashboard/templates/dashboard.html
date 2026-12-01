@@ -236,7 +236,43 @@
   </div>
 
   <div class="split-workspace">
-    <!-- LEFT MASTER PANE: ACTIVE SCREENER TABLE -->
+    <!-- FULL-WIDTH HERO CHART & VALUATION INSPECTOR -->
+    <section class="inspector-panel" id="chartInspectorPanel">
+      <div class="inspector-header">
+        <div>
+          <div style="font-size:1.2rem;font-weight:800;color:var(--text)" id="inspectorTitle">เลือกหุ้นจากตารางด้านล่าง</div>
+          <div style="font-size:.78rem;color:var(--muted)" id="inspectorSubtitle">คลิกแถวหุ้นในตารางด้านล่างเพื่อดูกราฟราคาขนาดใหญ่ + กราฟ Trend P/E ย้อนหลัง 5 ปี</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);cursor:pointer;user-select:none">
+            <input type="checkbox" id="togglePeBandsOnPrice" onchange="onTogglePeBands()"> เส้น P/E Bands บนกราฟราคา
+          </label>
+          <div id="inspectorActions" style="display:flex;gap:6px;align-items:center"></div>
+        </div>
+      </div>
+
+      <div id="inspectorChartContainer" class="inspector-chart-box">
+        <div style="padding:32px;text-align:center;color:var(--muted);font-size:.85rem">เลือกหุ้นจากตารางด้านล่างเพื่อแสดงกราฟ</div>
+      </div>
+
+      <div id="inspectorPlanGrid" class="inspector-plan-grid"></div>
+
+      <div id="inspectorValuationStrip" class="valuation-strip" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;margin-top:10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:.8rem">
+        <div style="color:var(--muted)">กำลังรอข้อมูล P/E Valuation...</div>
+      </div>
+
+      <div id="inspectorPeChartWrap" class="inspector-pe-wrap">
+        <div class="inspector-pe-header">
+          <span>📈 5-Year Historical P/E Trend (แนวโน้ม P/E ย้อนหลัง 5 ปี)</span>
+          <span style="font-size:.74rem;font-weight:500;color:var(--muted)">เส้นประ: Cheap (-1SD) / 5Y Mean / Expensive (+1SD) / Forward P/E</span>
+        </div>
+        <div id="inspectorPeChartContainer" class="inspector-pe-chart-box">
+          <div style="padding:24px;text-align:center;color:var(--muted);font-size:.8rem">เลือกหุ้นเพื่อดูกราฟ Trend P/E ย้อนหลัง 5 ปี</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FULL-WIDTH SCREENER TABLE -->
     <div class="screener-master-pane">
       <div id="screener-pane-dualcheck">
 <!-- DUAL-CHECK SHORTLIST (primary recommendation) -->
@@ -403,21 +439,6 @@
 </div>
       </div>
     </div>
-
-    <!-- RIGHT DETAIL PANE: STICKY CHART & VALUATION INSPECTOR -->
-    <aside class="inspector-panel" id="chartInspectorPanel">
-      <div class="inspector-header">
-        <div>
-          <div style="font-size:1.1rem;font-weight:800;color:var(--text)" id="inspectorTitle">เลือกหุ้นจากตารางด้านซ้าย</div>
-          <div style="font-size:.76rem;color:var(--muted)" id="inspectorSubtitle">คลิกแถวหุ้นเพื่อดูกราฟราคา + 5Y P/E Bands + Forward P/E</div>
-        </div>
-        <div id="inspectorActions" style="display:flex;gap:6px;align-items:center"></div>
-      </div>
-      <div id="inspectorChartContainer" class="inspector-chart-box">
-        <div style="padding:32px;text-align:center;color:var(--muted);font-size:.85rem">เลือกหุ้นจากตารางด้านซ้ายเพื่อแสดงกราฟ</div>
-      </div>
-      <div id="inspectorPlanGrid" class="inspector-plan-grid"></div>
-    </aside>
   </div>
 </section>
 

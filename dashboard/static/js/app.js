@@ -1319,7 +1319,10 @@ async function initFavChart(symbol) {
 
     setupChartLegend(chart, container, symbol, data, candleSeries);
     chart.timeScale().fitContent();
-    applyStockValuationOverlay(container, candleSeries, symbol);
+    const showBands = container.id === 'inspectorChartContainer'
+      ? !!(document.getElementById('togglePeBandsOnPrice')?.checked)
+      : true;
+    applyStockValuationOverlay(container, candleSeries, symbol, { showPriceBands: showBands });
   } catch (err) {
     container.innerHTML = `<span style="color:var(--red)">❌ โหลดกราฟไม่สำเร็จสำหรับ ${symbol}</span>`;
   }
@@ -2098,7 +2101,10 @@ async function initGenericChart(containerId, symbol, plan = null) {
 
     setupChartLegend(chart, container, symbol, data, candleSeries);
     chart.timeScale().fitContent();
-    applyStockValuationOverlay(container, candleSeries, symbol);
+    const showBands = container.id === 'inspectorChartContainer'
+      ? !!(document.getElementById('togglePeBandsOnPrice')?.checked)
+      : true;
+    applyStockValuationOverlay(container, candleSeries, symbol, { showPriceBands: showBands });
   } catch(e) {
     container.innerHTML = `<span style="color:var(--red)">⚠️ โหลดกราฟไม่สำเร็จ - ${e.message}</span>`;
   }

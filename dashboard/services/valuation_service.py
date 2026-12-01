@@ -238,9 +238,13 @@ def get_stock_valuation(symbol: str, *, allow_network: bool = True) -> dict[str,
     if cache_path.exists():
         try:
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
-            if isinstance(cached, dict) and (
-                (now_ts - float(cached.get("cached_at", 0.0))) < STOCK_CACHE_TTL_SEC
-                or not allow_network
+            if (
+                isinstance(cached, dict)
+                and "pe_series" in cached
+                and (
+                    (now_ts - float(cached.get("cached_at", 0.0))) < STOCK_CACHE_TTL_SEC
+                    or not allow_network
+                )
             ):
                 return cached
         except Exception:
@@ -271,8 +275,9 @@ def get_stock_valuation(symbol: str, *, allow_network: bool = True) -> dict[str,
     if trailing_eps and forward_eps and trailing_eps > 0:
         eps_growth_est_pct = round((forward_eps / trailing_eps - 1.0) * 100.0, 1)
 
-    # Compute 5-year historical P/E distribution from 5y closes + annual income_stmt EPS
+    # Compute 5-year historical P/E distribution and weekly time-series from 5y closes + annual income_stmt EPS
     pe_samples: list[float] = []
+    pe_series_by_date: dict[str, float] = {}
     try:
         eps_by_year = _extract_annual_eps_map(ticker.income_stmt)
         if eps_by_year:
@@ -283,7 +288,8 @@ def get_stock_valuation(symbol: str, *, allow_network: bool = True) -> dict[str,
                     close_val = _safe_float(row.get("Close"))
                     if close_val is None or close_val <= 0:
                         continue
-                    yr = pd.Timestamp(idx_dt).year
+                    ts_dt = pd.Timestamp(idx_dt)
+                    yr = ts_dt.year
                     # Use same-year EPS or nearest prior fiscal year EPS
                     eps = eps_by_year.get(yr)
                     if eps is None:
@@ -293,8 +299,12 @@ def get_stock_valuation(symbol: str, *, allow_network: bool = True) -> dict[str,
                         pe = close_val / eps
                         if 1.0 <= pe <= 150.0:
                             pe_samples.append(pe)
+                            pe_series_by_date[ts_dt.strftime("%Y-%m-%d")] = round(pe, 2)
     except Exception:
         pe_samples = []
+        pe_series_by_date = {}
+
+    pe_series = [{"time": dt, "value": val} for dt, val in sorted(pe_series_by_date.items())]
 
     pe_mean_5y: float | None = None
     pe_std_5y: float | None = None
@@ -383,6 +393,7 @@ def get_stock_valuation(symbol: str, *, allow_network: bool = True) -> dict[str,
         "pe_zone": pe_zone,
         "valuation_signal": valuation_signal,
         "verdict_th": verdict_th,
+        "pe_series": pe_series,
     }
 
     try:

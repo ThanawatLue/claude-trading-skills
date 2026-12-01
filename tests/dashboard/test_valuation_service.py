@@ -114,6 +114,10 @@ def test_get_stock_valuation_computes_forward_pe_and_5y_bands(tmp_path: Path):
         "FAIR",
         "OVERVALUED",
     )
+    assert isinstance(val["pe_series"], list)
+    assert len(val["pe_series"]) > 10
+    assert val["pe_series"] == sorted(val["pe_series"], key=lambda x: x["time"])
+    assert isinstance(val["pe_series"][0]["value"], float)
 
 
 def test_flask_valuation_and_cape_endpoints():
