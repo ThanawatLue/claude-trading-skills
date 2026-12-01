@@ -12,34 +12,45 @@ function syncInspectorCharts(trendChart) {
     try { window._priceSyncUnsub(); } catch (_) {}
     window._priceSyncUnsub = null;
   }
-  let isSyncing = false;
-  const applyRange = (target, range) => {
-    if (!range || range.from == null || range.to == null) return;
-    try { target.timeScale().setVisibleRange(range); } catch (_) {}
-  };
-  const onPriceRange = (range) => {
-    if (isSyncing) return;
-    isSyncing = true;
-    applyRange(trendChart, range);
-    isSyncing = false;
-  };
-  const onTrendRange = (range) => {
-    if (isSyncing) return;
-    isSyncing = true;
-    applyRange(priceChart, range);
-    isSyncing = false;
-  };
-  priceChart.timeScale().subscribeVisibleTimeRangeChange(onPriceRange);
-  trendChart.timeScale().subscribeVisibleTimeRangeChange(onTrendRange);
-  window._priceSyncUnsub = () => {
-    try { priceChart.timeScale().unsubscribeVisibleTimeRangeChange(onPriceRange); } catch (_) {}
-    try { trendChart.timeScale().unsubscribeVisibleTimeRangeChange(onTrendRange); } catch (_) {}
-  };
-  // Initial lockstep sync to current price chart visible range
-  try {
-    const curRange = priceChart.timeScale().getVisibleRange();
-    if (curRange) applyRange(trendChart, curRange);
-  } catch (_) {}
+
+  let rafId = null;
+  const useLogical = CURRENT_TREND_MODE === 'rs' || CURRENT_TREND_MODE === 'macro';
+
+  if (useLogical) {
+    const onLogicalChange = (range) => {
+      if (!range) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        try { trendChart.timeScale().setVisibleLogicalRange(range); } catch (_) {}
+      });
+    };
+    priceChart.timeScale().subscribeVisibleLogicalRangeChange(onLogicalChange);
+    window._priceSyncUnsub = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      try { priceChart.timeScale().unsubscribeVisibleLogicalRangeChange(onLogicalChange); } catch (_) {}
+    };
+    try {
+      const cur = priceChart.timeScale().getVisibleLogicalRange();
+      if (cur) trendChart.timeScale().setVisibleLogicalRange(cur);
+    } catch (_) {}
+  } else {
+    const onTimeChange = (range) => {
+      if (!range || range.from == null || range.to == null) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        try { trendChart.timeScale().setVisibleRange(range); } catch (_) {}
+      });
+    };
+    priceChart.timeScale().subscribeVisibleTimeRangeChange(onTimeChange);
+    window._priceSyncUnsub = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      try { priceChart.timeScale().unsubscribeVisibleTimeRangeChange(onTimeChange); } catch (_) {}
+    };
+    try {
+      const cur = priceChart.timeScale().getVisibleRange();
+      if (cur && cur.from != null && cur.to != null) trendChart.timeScale().setVisibleRange(cur);
+    } catch (_) {}
+  }
 }
 
 function toggleTrendOverlay() {
