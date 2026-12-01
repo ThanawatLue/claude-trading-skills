@@ -101,8 +101,9 @@ function renderStockPeTrendChart(containerId, v) {
     height: container.clientHeight || 230,
     layout: { background: { color: theme.bg2 }, textColor: theme.text },
     grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
-    timeScale: { borderColor: theme.border },
-    rightPriceScale: { borderColor: theme.border },
+    timeScale: { borderColor: theme.border, rightOffset: 10 },
+    leftPriceScale: { visible: true, borderColor: theme.border },
+    rightPriceScale: { visible: false },
   });
 
   const ro = new ResizeObserver(entries => {
@@ -116,6 +117,7 @@ function renderStockPeTrendChart(containerId, v) {
   container._resizeObserver = ro;
 
   const peSeries = chart.addAreaSeries({
+    priceScaleId: 'left',
     lineColor: '#1d4ed8',
     topColor: 'rgba(29, 78, 216, 0.20)',
     bottomColor: 'rgba(29, 78, 216, 0.02)',
@@ -187,8 +189,9 @@ async function loadMarketCapeTrend() {
       height: container.clientHeight || 250,
       layout: { background: { color: theme.bg2 }, textColor: theme.text },
       grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
-      timeScale: { borderColor: theme.border },
-      rightPriceScale: { borderColor: theme.border },
+      timeScale: { borderColor: theme.border, rightOffset: 10 },
+      leftPriceScale: { visible: true, borderColor: theme.border },
+      rightPriceScale: { visible: false },
     });
     const ro = new ResizeObserver(entries => {
       for (const entry of entries) {
@@ -201,6 +204,7 @@ async function loadMarketCapeTrend() {
     container._resizeObserver = ro;
 
     const areaSeries = chart.addAreaSeries({
+      priceScaleId: 'left',
       lineColor: '#1d4ed8',
       topColor: 'rgba(29, 78, 216, 0.22)',
       bottomColor: 'rgba(29, 78, 216, 0.02)',
