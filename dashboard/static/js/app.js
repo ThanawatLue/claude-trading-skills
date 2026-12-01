@@ -2049,12 +2049,17 @@ async function initGenericChart(containerId, symbol, plan = null) {
     const theme = getChartTheme();
     const chart = LightweightCharts.createChart(container, {
       width: container.clientWidth || 600,
-      height: container.clientHeight || 360,
+      height: container.clientHeight || 400,
       layout: { background: { color: theme.bg }, textColor: theme.text },
       grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
       timeScale: { borderColor: theme.border },
-      rightPriceScale: { borderColor: theme.border, scaleMargins: { top: 0.08, bottom: 0.28 } },
+      leftPriceScale: { visible: false, borderColor: theme.border, minimumWidth: 64 },
+      rightPriceScale: { visible: true, borderColor: theme.border, minimumWidth: 72, scaleMargins: { top: 0.08, bottom: 0.28 } },
     });
+    if (container.id === 'inspectorChartContainer') {
+      window._inspectorPriceChart = chart;
+      window._inspectorOverlaySeries = null;
+    }
 
     const resizeObserver = new ResizeObserver(entries => {
       for (let entry of entries) {

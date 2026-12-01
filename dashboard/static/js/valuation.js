@@ -5,6 +5,70 @@ window._inspectorPrices = null;
 window._inspectorValuation = null;
 window._macroDriverCache = window._macroDriverCache || {};
 
+function syncInspectorCharts(trendChart) {
+  const priceChart = window._inspectorPriceChart;
+  if (!priceChart || !trendChart) return;
+  if (window._priceSyncUnsub) {
+    try { window._priceSyncUnsub(); } catch (_) {}
+    window._priceSyncUnsub = null;
+  }
+  let isSyncing = false;
+  const applyRange = (target, range) => {
+    if (!range || range.from == null || range.to == null) return;
+    try { target.timeScale().setVisibleRange(range); } catch (_) {}
+  };
+  const onPriceRange = (range) => {
+    if (isSyncing) return;
+    isSyncing = true;
+    applyRange(trendChart, range);
+    isSyncing = false;
+  };
+  const onTrendRange = (range) => {
+    if (isSyncing) return;
+    isSyncing = true;
+    applyRange(priceChart, range);
+    isSyncing = false;
+  };
+  priceChart.timeScale().subscribeVisibleTimeRangeChange(onPriceRange);
+  trendChart.timeScale().subscribeVisibleTimeRangeChange(onTrendRange);
+  window._priceSyncUnsub = () => {
+    try { priceChart.timeScale().unsubscribeVisibleTimeRangeChange(onPriceRange); } catch (_) {}
+    try { trendChart.timeScale().unsubscribeVisibleTimeRangeChange(onTrendRange); } catch (_) {}
+  };
+  // Initial lockstep sync to current price chart visible range
+  try {
+    const curRange = priceChart.timeScale().getVisibleRange();
+    if (curRange) applyRange(trendChart, curRange);
+  } catch (_) {}
+}
+
+function toggleTrendOverlay() {
+  const priceChart = window._inspectorPriceChart;
+  if (!priceChart) return;
+  const checked = !!document.getElementById('toggleTrendOverlay')?.checked;
+  if (window._inspectorOverlaySeries) {
+    try { priceChart.removeSeries(window._inspectorOverlaySeries); } catch (_) {}
+    window._inspectorOverlaySeries = null;
+  }
+  priceChart.applyOptions({ leftPriceScale: { visible: checked, borderColor: getChartTheme().border, minimumWidth: 64 } });
+  if (!checked) return;
+
+  const data = window._inspectorActiveTrendData;
+  if (!Array.isArray(data) || !data.length) return;
+  const color = CURRENT_TREND_MODE === 'macro' ? '#6d28d9' : '#1d4ed8';
+  const s = priceChart.addLineSeries({
+    priceScaleId: 'left',
+    color,
+    lineWidth: 2,
+    lineStyle: 0,
+    lastValueVisible: true,
+    priceLineVisible: false,
+    title: CURRENT_TREND_MODE === 'macro' ? 'Macro' : CURRENT_TREND_MODE === 'pe' ? 'P/E' : 'RS Line',
+  });
+  s.setData(data);
+  window._inspectorOverlaySeries = s;
+}
+
 function setInspectorTrendMode(mode) {
   CURRENT_TREND_MODE = mode || 'rs';
   document.querySelectorAll('#trendModeTabs .subtab-pill').forEach(btn => {
@@ -160,12 +224,12 @@ function renderRsLineChart(containerId, prices) {
   const theme = getChartTheme();
   const chart = LightweightCharts.createChart(container, {
     width: container.clientWidth || 800,
-    height: container.clientHeight || 250,
+    height: container.clientHeight || 190,
     layout: { background: { color: theme.bg2 }, textColor: theme.text },
     grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
-    timeScale: { borderColor: theme.border, rightOffset: 10 },
-    leftPriceScale: { visible: true, borderColor: theme.border },
-    rightPriceScale: { visible: false },
+    timeScale: { borderColor: theme.border },
+    leftPriceScale: { visible: false },
+    rightPriceScale: { visible: true, borderColor: theme.border, minimumWidth: 72 },
   });
   const ro = new ResizeObserver(entries => {
     for (const entry of entries) {
@@ -176,28 +240,31 @@ function renderRsLineChart(containerId, prices) {
   container._resizeObserver = ro;
 
   const rsSeries = chart.addAreaSeries({
-    priceScaleId: 'left',
+    priceScaleId: 'right',
     lineColor: '#1d4ed8',
     topColor: 'rgba(29, 78, 216, 0.18)',
     bottomColor: 'rgba(29, 78, 216, 0.02)',
     lineWidth: 2,
-    title: `RS vs ${mktLabel}`,
+    title: `RS`,
   });
   rsSeries.setData(rsData);
 
   if (sma50.length) {
     const smaLine = chart.addLineSeries({
-      priceScaleId: 'left',
+      priceScaleId: 'right',
       color: '#b45309',
       lineWidth: 1,
       lineStyle: 2,
-      title: 'RS SMA50',
+      title: 'SMA50',
       lastValueVisible: false,
       priceLineVisible: false,
     });
     smaLine.setData(sma50);
   }
+  window._inspectorActiveTrendData = rsData;
   chart.timeScale().fitContent();
+  syncInspectorCharts(chart);
+  if (document.getElementById('toggleTrendOverlay')?.checked) toggleTrendOverlay();
 }
 
 async function renderMacroDriverChart(containerId) {
@@ -225,7 +292,13 @@ async function renderMacroDriverChart(containerId) {
       return;
     }
 
-    const lineData = bars.map(b => ({ time: b.time, value: Number(b.close.toFixed(3)) }));
+    const prices = window._inspectorPrices;
+    const startDt = Array.isArray(prices) && prices.length ? prices[0].time : null;
+    const endDt = Array.isArray(prices) && prices.length ? prices[prices.length - 1].time : null;
+    const alignedBars = startDt ? bars.filter(b => b.time >= startDt && b.time <= endDt) : bars;
+    const srcBars = alignedBars.length >= 15 ? alignedBars : bars;
+
+    const lineData = srcBars.map(b => ({ time: b.time, value: Number(b.close.toFixed(3)) }));
     const sma20 = lineData.map((_, i) => i < 19 ? null : {
       time: lineData[i].time,
       value: Number((lineData.slice(i - 19, i + 1).reduce((a, b) => a + b.value, 0) / 20).toFixed(3)),
@@ -236,12 +309,12 @@ async function renderMacroDriverChart(containerId) {
     if (sub) {
       if (isTH) {
         sub.innerHTML = latest > latestSma
-          ? `<span style="color:var(--red)">⚠️ USD/THB (${latest.toFixed(2)}) สูงกว่า SMA20 — บาทอ่อนค่า มักกดดัน Fund Flow หุ้นใหญ่ไทย (บวกเฉพาะหุ้นส่งออก)</span>`
+          ? `<span style="color:var(--red)">⚠️ USD/THB (${latest.toFixed(2)}) สูงกว่า SMA20 — บาทอ่อนค่า กดดัน Fund Flow หุ้นใหญ่ไทย</span>`
           : `<span style="color:var(--green)">🟢 USD/THB (${latest.toFixed(2)}) ต่ำกว่า SMA20 — บาทแข็งค่า เอื้อต่อ Fund Flow ไหลเข้า SET</span>`;
       } else {
         sub.innerHTML = latest > latestSma
-          ? `<span style="color:var(--red)">⚠️ US 10Y Yield (${latest.toFixed(2)}%) สูงกว่า SMA20 — ดอกเบี้ยขาขึ้น มักกดดันหุ้น Growth/Tech</span>`
-          : `<span style="color:var(--green)">🟢 US 10Y Yield (${latest.toFixed(2)}%) อ่อนตัวต่ำกว่า SMA20 — ลดแรงกดดัน Valuation หนุนตลาดหุ้น</span>`;
+          ? `<span style="color:var(--red)">⚠️ US 10Y Yield (${latest.toFixed(2)}%) สูงกว่า SMA20 — ดอกเบี้ยขาขึ้น กดดันหุ้น Growth/Tech</span>`
+          : `<span style="color:var(--green)">🟢 US 10Y Yield (${latest.toFixed(2)}%) อ่อนตัวต่ำกว่า SMA20 — ลดแรงกดดัน Valuation</span>`;
       }
     }
 
@@ -249,12 +322,12 @@ async function renderMacroDriverChart(containerId) {
     const theme = getChartTheme();
     const chart = LightweightCharts.createChart(container, {
       width: container.clientWidth || 800,
-      height: container.clientHeight || 250,
+      height: container.clientHeight || 190,
       layout: { background: { color: theme.bg2 }, textColor: theme.text },
       grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
-      timeScale: { borderColor: theme.border, rightOffset: 10 },
-      leftPriceScale: { visible: true, borderColor: theme.border },
-      rightPriceScale: { visible: false },
+      timeScale: { borderColor: theme.border },
+      leftPriceScale: { visible: false },
+      rightPriceScale: { visible: true, borderColor: theme.border, minimumWidth: 72 },
     });
     const ro = new ResizeObserver(entries => {
       for (const entry of entries) {
@@ -265,18 +338,18 @@ async function renderMacroDriverChart(containerId) {
     container._resizeObserver = ro;
 
     const mSeries = chart.addAreaSeries({
-      priceScaleId: 'left',
+      priceScaleId: 'right',
       lineColor: '#6d28d9',
       topColor: 'rgba(109, 40, 217, 0.16)',
       bottomColor: 'rgba(109, 40, 217, 0.02)',
       lineWidth: 2,
-      title: macroTitle,
+      title: isTH ? 'USD/THB' : 'US 10Y',
     });
     mSeries.setData(lineData);
 
     if (sma20.length) {
       const smaLine = chart.addLineSeries({
-        priceScaleId: 'left',
+        priceScaleId: 'right',
         color: '#b45309',
         lineWidth: 1,
         lineStyle: 2,
@@ -286,7 +359,10 @@ async function renderMacroDriverChart(containerId) {
       });
       smaLine.setData(sma20);
     }
+    window._inspectorActiveTrendData = lineData;
     chart.timeScale().fitContent();
+    syncInspectorCharts(chart);
+    if (document.getElementById('toggleTrendOverlay')?.checked) toggleTrendOverlay();
   } catch (e) {
     container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">โหลดข้อมูล ${macroTitle} ไม่สำเร็จ: ${e.message}</div>`;
   }
@@ -308,20 +384,25 @@ function renderStockPeTrendChart(containerId, v) {
     if (sub) sub.textContent = 'ไม่มีข้อมูลงบ 5 ปี';
     return;
   }
+  const prices = window._inspectorPrices;
+  const startDt = Array.isArray(prices) && prices.length ? prices[0].time : null;
+  const alignedSeries = startDt ? series.filter(pt => pt.time >= startDt) : series;
+  const plotSeries = alignedSeries.length >= 4 ? alignedSeries : series;
+
   if (sub) {
-    sub.textContent = `Trailing ${v.trailing_pe ?? 'N/A'}x · Forward ${v.forward_pe ?? 'N/A'}x · 5Y Mean ${v.pe_mean_5y ?? 'N/A'}x (${v.valuation_signal || v.pe_zone})`;
+    sub.textContent = `Cheap ${v.pe_low_band ?? '—'}x · 5Y Mean ${v.pe_mean_5y ?? '—'}x · Exp ${v.pe_high_band ?? '—'}x · Fwd ${v.forward_pe ?? '—'}x (${v.valuation_signal || v.pe_zone})`;
   }
 
   container.innerHTML = '';
   const theme = getChartTheme();
   const chart = LightweightCharts.createChart(container, {
     width: container.clientWidth || 800,
-    height: container.clientHeight || 230,
+    height: container.clientHeight || 190,
     layout: { background: { color: theme.bg2 }, textColor: theme.text },
     grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
-    timeScale: { borderColor: theme.border, rightOffset: 10 },
-    leftPriceScale: { visible: true, borderColor: theme.border },
-    rightPriceScale: { visible: false },
+    timeScale: { borderColor: theme.border },
+    leftPriceScale: { visible: false },
+    rightPriceScale: { visible: true, borderColor: theme.border, minimumWidth: 72 },
   });
 
   const ro = new ResizeObserver(entries => {
@@ -335,29 +416,33 @@ function renderStockPeTrendChart(containerId, v) {
   container._resizeObserver = ro;
 
   const peSeries = chart.addAreaSeries({
-    priceScaleId: 'left',
+    priceScaleId: 'right',
     lineColor: '#1d4ed8',
     topColor: 'rgba(29, 78, 216, 0.20)',
     bottomColor: 'rgba(29, 78, 216, 0.02)',
     lineWidth: 2,
-    title: 'Trailing P/E',
+    title: 'P/E',
   });
-  peSeries.setData(series.map(pt => ({ time: pt.time, value: pt.value })));
+  const peData = plotSeries.map(pt => ({ time: pt.time, value: pt.value }));
+  peSeries.setData(peData);
 
   if (v.pe_low_band) {
-    peSeries.createPriceLine({ price: Number(v.pe_low_band), color: '#0f766e', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: `Cheap ${v.pe_low_band}x` });
+    peSeries.createPriceLine({ price: Number(v.pe_low_band), color: '#0f766e', lineWidth: 1, lineStyle: 3, axisLabelVisible: false, title: `Cheap ${v.pe_low_band}x` });
   }
   if (v.pe_mean_5y) {
-    peSeries.createPriceLine({ price: Number(v.pe_mean_5y), color: '#b45309', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `5Y Mean ${v.pe_mean_5y}x` });
+    peSeries.createPriceLine({ price: Number(v.pe_mean_5y), color: '#b45309', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: `5Y Mean ${v.pe_mean_5y}x` });
   }
   if (v.pe_high_band) {
-    peSeries.createPriceLine({ price: Number(v.pe_high_band), color: '#be123c', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: `Exp ${v.pe_high_band}x` });
+    peSeries.createPriceLine({ price: Number(v.pe_high_band), color: '#be123c', lineWidth: 1, lineStyle: 3, axisLabelVisible: false, title: `Exp ${v.pe_high_band}x` });
   }
   if (v.forward_pe) {
-    peSeries.createPriceLine({ price: Number(v.forward_pe), color: '#6d28d9', lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: `Fwd P/E ${v.forward_pe}x` });
+    peSeries.createPriceLine({ price: Number(v.forward_pe), color: '#6d28d9', lineWidth: 2, lineStyle: 2, axisLabelVisible: false, title: `Fwd P/E ${v.forward_pe}x` });
   }
 
+  window._inspectorActiveTrendData = peData;
   chart.timeScale().fitContent();
+  syncInspectorCharts(chart);
+  if (document.getElementById('toggleTrendOverlay')?.checked) toggleTrendOverlay();
 }
 
 async function loadMarketCapeTrend() {
