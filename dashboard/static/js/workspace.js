@@ -117,9 +117,11 @@ function setDashboardTab(rawTab) {
     if (typeof renderFavoritesCard === 'function') renderFavoritesCard();
     if (typeof paperRefresh === 'function') paperRefresh();
     if (typeof loadTradeDecisions === 'function') loadTradeDecisions();
+    if (typeof loadDecisionAnalytics === 'function') loadDecisionAnalytics();
     TAB_DIRTY.portfolio = false;
   } else if (tab === 'performance' && TAB_DIRTY.performance) {
     if (typeof loadSignalResults === 'function') loadSignalResults();
+    if (typeof loadDecisionAnalytics === 'function') loadDecisionAnalytics();
     TAB_DIRTY.performance = false;
   } else if (tab === 'lab' && TAB_DIRTY.lab) {
     if (CURRENT_LAB_SUBTAB === 'arena' && typeof loadArenaDashboard === 'function') loadArenaDashboard();
@@ -217,9 +219,14 @@ function updateVerdictStrip(rawData, dualCount) {
     }
   }
 
-  if (dcEl && dualCount != null) {
-    dcEl.textContent = `${dualCount} setups`;
-    dcEl.style.color = dualCount > 0 ? 'var(--green)' : 'var(--muted)';
+  if (dcEl) {
+    if (dualCount != null) {
+      dcEl.textContent = `${dualCount} setups`;
+      dcEl.style.color = dualCount > 0 ? 'var(--green)' : 'var(--muted)';
+    } else if (!rawData) {
+      dcEl.textContent = '…';
+      dcEl.style.color = 'var(--muted)';
+    }
   }
 }
 

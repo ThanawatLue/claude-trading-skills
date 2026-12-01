@@ -57,6 +57,7 @@ async function applyStockValuationOverlay(container, candleSeries, symbol) {
 
 async function loadMarketCapeTrend() {
   if (typeof currentMarket !== 'undefined' && currentMarket !== 'US') return;
+  const reqSeq = window._marketReqSeq || 0;
   const container = document.getElementById('capeTrendChart');
   const sel = document.getElementById('capeMonthsSelect');
   if (!container) return;
@@ -64,6 +65,7 @@ async function loadMarketCapeTrend() {
   try {
     const res = await fetch(`/api/market-cape?months=${months}`);
     const data = await res.json();
+    if ((window._marketReqSeq || 0) !== reqSeq || (typeof currentMarket !== 'undefined' && currentMarket !== 'US')) return;
     if (!data || !data.ok || !Array.isArray(data.series) || !data.series.length) {
       const g = document.getElementById('capeGuidance');
       if (g) g.textContent = '⚠️ ไม่สามารถโหลดข้อมูล Shiller CAPE ได้ในขณะนี้';

@@ -1511,9 +1511,21 @@ function getSettings() {
 
 // showLegend & closeModal moved to legends.js
 
+function safeRender(name, fn) {
+  try {
+    fn();
+  } catch (err) {
+    console.error(`[Dashboard render error in ${name}]`, err);
+  }
+}
+
+window._marketReqSeq = window._marketReqSeq || 0;
+
 async function setMarket(m) {
   currentMarket = m;
+  window._marketReqSeq = (window._marketReqSeq || 0) + 1;
   if (typeof INSPECTOR_CURRENT_SYMBOL !== 'undefined') INSPECTOR_CURRENT_SYMBOL = null;
+  if (typeof updateVerdictStrip === 'function') updateVerdictStrip(null);
   const url = new URL(window.location.href);
   url.searchParams.set('market', m);
   window.history.replaceState({}, '', url.toString());
@@ -1593,45 +1605,22 @@ function onHistoryChange() {
 
 async function loadData(at) {
   const ts = document.getElementById('ts');
-  ts.textContent = `⏳ กำลังโหลดข้อมูล ${currentMarket}...`;
+  const reqSeq = ++window._marketReqSeq;
+  const expectedMarket = currentMarket;
+  ts.textContent = `⏳ กำลังโหลดข้อมูล ${expectedMarket}...`;
   try {
     const url = at
-      ? `/api/data?market=${currentMarket}&at=${encodeURIComponent(at)}`
-      : `/api/data?market=${currentMarket}`;
+      ? `/api/data?market=${expectedMarket}&at=${encodeURIComponent(at)}`
+      : `/api/data?market=${expectedMarket}`;
     const res = await fetch(url);
-    RAW_DATA = await res.json();
+    const payload = await res.json();
+    if (reqSeq !== window._marketReqSeq || currentMarket !== expectedMarket) return;
+    RAW_DATA = payload;
 
-    const usOnly = currentMarket === 'US';
-    const thOnly = currentMarket === 'TH';
+    const usOnly = expectedMarket === 'US';
+    const thOnly = expectedMarket === 'TH';
 
-    const step1 = RAW_DATA._step1_breadth || RAW_DATA.breadth;
-    if (step1) renderBreadth(step1);
-    if (RAW_DATA.exposure) renderExposure(RAW_DATA.exposure);
-
-    renderBreakoutPlan(RAW_DATA.breakout_plan);
-    renderCANSLIM(RAW_DATA.canslim);
-
-    if (usOnly) {
-      loadMarketCapeTrend();
-      renderIBD(RAW_DATA.ibd);
-      renderEarnings(RAW_DATA.earnings_trade);
-      renderUptrend(RAW_DATA.uptrend);
-      renderDowntrend(RAW_DATA.downtrend);
-      renderUsBreadth(RAW_DATA.us_breadth_tv);
-      renderUsSectorHeatmap(RAW_DATA.us_sector_heatmap);
-      renderUsWatchlists(RAW_DATA.us_watchlists);
-      renderUsDividends(RAW_DATA.us_dividends);
-    }
-
-    if (thOnly) {
-      renderThaiSwing(RAW_DATA.thai_swing);
-      renderThaiBreadth(RAW_DATA.thai_breadth);
-      renderThaiSectorHeatmap(RAW_DATA.thai_sector_heatmap);
-      renderThaiWatchlists(RAW_DATA.thai_watchlists);
-      renderThaiDividends(RAW_DATA.thai_dividends);
-    }
-
-    // Strict US-only sections (includes S&P 500 Shiller CAPE!)
+    // Strict US-only sections (includes S&P 500 Shiller CAPE!) — toggle FIRST so isolation never breaks
     ['capeSection','capeCard',
      'ibdSection','ibdCard','earnSection','earnCard',
      'downtrendSection','downtrendCard',
@@ -1649,10 +1638,7 @@ async function loadData(at) {
     const thProxy = document.getElementById('thBreadthProxyCard');
     if (uptrendCard) uptrendCard.style.display = thOnly ? 'none' : '';
     if (uptrendNote) uptrendNote.style.display = 'none';
-    if (thProxy) {
-      thProxy.style.display = thOnly ? '' : 'none';
-      if (thOnly) renderThBreadthProxy(RAW_DATA.thai_breadth || RAW_DATA._step1_breadth);
-    }
+    if (thProxy) thProxy.style.display = thOnly ? '' : 'none';
 
     ['thaiSwingSection','thaiSwingCard','pillThaiSwing',
      'thaiSuiteSection',
@@ -1664,12 +1650,42 @@ async function loadData(at) {
       if (el) el.style.display = thOnly ? '' : 'none';
     });
 
-    updateVCP();
-    if (CURRENT_DASHBOARD_TAB === 'portfolio') {
-      renderFavoritesCard();
+    if (typeof updateVerdictStrip === 'function') safeRender('updateVerdictStrip', () => updateVerdictStrip(RAW_DATA));
+
+    const step1 = RAW_DATA._step1_breadth || RAW_DATA.breadth;
+    if (step1) safeRender('renderBreadth', () => renderBreadth(step1));
+    if (RAW_DATA.exposure) safeRender('renderExposure', () => renderExposure(RAW_DATA.exposure));
+
+    safeRender('renderBreakoutPlan', () => renderBreakoutPlan(RAW_DATA.breakout_plan));
+    safeRender('renderCANSLIM', () => renderCANSLIM(RAW_DATA.canslim));
+
+    if (usOnly) {
+      safeRender('loadMarketCapeTrend', () => loadMarketCapeTrend());
+      safeRender('renderIBD', () => renderIBD(RAW_DATA.ibd));
+      safeRender('renderEarnings', () => renderEarnings(RAW_DATA.earnings_trade));
+      safeRender('renderUptrend', () => renderUptrend(RAW_DATA.uptrend));
+      safeRender('renderDowntrend', () => renderDowntrend(RAW_DATA.downtrend));
+      safeRender('renderUsBreadth', () => renderUsBreadth(RAW_DATA.us_breadth_tv));
+      safeRender('renderUsSectorHeatmap', () => renderUsSectorHeatmap(RAW_DATA.us_sector_heatmap));
+      safeRender('renderUsWatchlists', () => renderUsWatchlists(RAW_DATA.us_watchlists));
+      safeRender('renderUsDividends', () => renderUsDividends(RAW_DATA.us_dividends));
     }
-    renderFreshnessBanner(RAW_DATA._freshness);
-    if (typeof updateVerdictStrip === 'function') updateVerdictStrip(RAW_DATA);
+
+    if (thOnly) {
+      safeRender('renderThBreadthProxy', () => thProxy && renderThBreadthProxy(RAW_DATA.thai_breadth || RAW_DATA._step1_breadth));
+      safeRender('renderThaiSwing', () => renderThaiSwing(RAW_DATA.thai_swing));
+      safeRender('renderThaiBreadth', () => renderThaiBreadth(RAW_DATA.thai_breadth));
+      safeRender('renderThaiSectorHeatmap', () => renderThaiSectorHeatmap(RAW_DATA.thai_sector_heatmap));
+      safeRender('renderThaiWatchlists', () => renderThaiWatchlists(RAW_DATA.thai_watchlists));
+      safeRender('renderThaiDividends', () => renderThaiDividends(RAW_DATA.thai_dividends));
+    }
+
+    safeRender('updateVCP', () => updateVCP());
+    if (CURRENT_DASHBOARD_TAB === 'portfolio') {
+      safeRender('renderFavoritesCard', () => renderFavoritesCard());
+    }
+    safeRender('renderFreshnessBanner', () => renderFreshnessBanner(RAW_DATA._freshness));
+    if (typeof updateVerdictStrip === 'function') safeRender('updateVerdictStrip', () => updateVerdictStrip(RAW_DATA));
     loadRankedCandidates();
 
     const runAt = RAW_DATA._run_at || '';
@@ -1749,11 +1765,14 @@ async function loadRankedCandidates() {
   const summary = document.getElementById('dualCheckSummary');
   const rejectedEl = document.getElementById('dualCheckRejected');
   if (!body) return;
+  const reqSeq = window._marketReqSeq || 0;
+  const expectedMarket = currentMarket;
   const holdStyle = document.getElementById('dualCheckHoldStyle')?.value || 'overnight';
   body.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">กำลังโหลด Dual-Check…</td></tr>`;
   try {
-    const res = await fetch(`/api/ranked-candidates?market=${currentMarket}&hold_style=${encodeURIComponent(holdStyle)}&limit=25`);
+    const res = await fetch(`/api/ranked-candidates?market=${expectedMarket}&hold_style=${encodeURIComponent(holdStyle)}&limit=25`);
     const data = await res.json();
+    if ((window._marketReqSeq || 0) !== reqSeq || currentMarket !== expectedMarket) return;
     if (!res.ok) throw new Error(data.error || 'ranked-candidates failed');
 
     if (!data.regime_allowed) {
@@ -1955,8 +1974,9 @@ function autoSelectInspectorStock() {
     openChartInspector(RAW_DATA.vcp.results[0].symbol, RAW_DATA.vcp.results[0]);
     return;
   }
-  if (currentMarket === 'TH' && RAW_DATA?.thai_swing?.results?.length) {
-    openChartInspector(RAW_DATA.thai_swing.results[0].symbol, RAW_DATA.thai_swing.results[0]);
+  if (currentMarket === 'TH' && RAW_DATA?.thai_swing) {
+    const sw = RAW_DATA.thai_swing.momentum?.[0] || RAW_DATA.thai_swing.dip_buy?.[0] || RAW_DATA.thai_swing.results?.[0];
+    if (sw) openChartInspector(sw.symbol, sw);
   }
 }
 
@@ -2395,7 +2415,7 @@ function renderEarnings(data) {
         Lookback: ${meta.lookback_days||'—'} วัน | ${(meta.generated_at||'').slice(0,16)}
       </div>
     </div>`;
-  const rows = results.map(r => {
+  const rows = data.results.map(r => {
     const gradeCls = `grade-${r.grade||'D'}`;
     const gapColor = (r.gap_pct||0) >= 5 ? 'var(--green)' : (r.gap_pct||0) >= 0 ? 'var(--gold)' : 'var(--red)';
     return `<tr>
@@ -5636,17 +5656,17 @@ function renderSignalThesisRows(rows) {
 
 window.onload = async () => {
   loadSettings();
-  // Sync market toggle button visual state with loaded currentMarket
   document.querySelectorAll('.mkt-btn').forEach(b => b.classList.remove('active'));
   const activeBtn = document.getElementById('mkt-' + currentMarket);
   if (activeBtn) activeBtn.classList.add('active');
+  if (typeof updateVerdictStrip === 'function') updateVerdictStrip(null);
   initTradingGuide();
 
-  // Pre-fetch benchmark data for the market
-  await fetchBenchmarkData(currentMarket);
-
-  await refreshHistoryList();
-  await loadData();
+  await Promise.all([
+    fetchBenchmarkData(currentMarket),
+    refreshHistoryList(),
+    loadData(),
+  ]);
   const savedTab = localStorage.getItem('dashboardTab') || 'overview';
   setDashboardTab(savedTab);
 };
