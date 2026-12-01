@@ -824,22 +824,28 @@ function setupChartLegend(chart, container, symbol, prices, candleSeries) {
   container.style.position = 'relative';
   const legend = document.createElement('div');
   legend.style.position = 'absolute';
-  legend.style.left = '12px';
-  legend.style.top = '12px';
+  legend.style.left = '10px';
+  legend.style.top = '8px';
   legend.style.zIndex = 10;
-  legend.style.fontFamily = "'JetBrains Mono', monospace";
+  legend.style.fontFamily = 'var(--font-mono)';
   legend.style.fontSize = '11px';
   legend.style.color = 'var(--text)';
-  legend.style.background = 'rgba(13, 17, 23, 0.9)';
-  legend.style.padding = '8px 12px';
-  legend.style.borderRadius = '8px';
+  legend.style.background = 'var(--bg2)';
+  legend.style.opacity = '0.92';
+  legend.style.padding = '4px 10px';
+  legend.style.borderRadius = '6px';
   legend.style.pointerEvents = 'none';
   legend.style.border = '1px solid var(--border)';
-  legend.style.boxShadow = '0 6px 16px rgba(0,0,0,0.4)';
-  legend.style.minWidth = '280px';
-  legend.style.maxWidth = '360px';
+  legend.style.maxWidth = 'calc(100% - 90px)';
 
   container.appendChild(legend);
+
+  if (container.id === 'inspectorChartContainer') {
+    window._inspectorPrices = prices;
+    if (typeof renderActiveInspectorTrend === 'function') {
+      renderActiveInspectorTrend();
+    }
+  }
 
   const formatStat = (s, n) => {
     if (!s || !s[n]) return `<span style="color:var(--muted)">N/A</span>`;
@@ -1122,7 +1128,7 @@ function setupChartLegend(chart, container, symbol, prices, candleSeries) {
         confluenceColor = 'var(--red)';
       }
 
-      const confluenceScoreHtml = `<div style="border-top:1px solid rgba(255,255,255,0.15);margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:bold">
+      const confluenceScoreHtml = `<div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:bold">
         <span>Confluence Score:</span>
         <span style="color:${confluenceColor}">${bullWeight.toFixed(1)}B - ${bearWeight.toFixed(1)}S (Net: ${netScore > 0 ? '+' : ''}${netScore.toFixed(1)})</span>
       </div>
@@ -1132,7 +1138,7 @@ function setupChartLegend(chart, container, symbol, prices, candleSeries) {
       </div>`;
 
       accuracyHtml = `
-        <div style="background:var(--bg3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:6px;margin-bottom:8px">
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px;margin-bottom:8px">
           ${badgeRow}
           <div style="display:flex;justify-content:space-between"><span>ATR (14):</span> <span>${atrStr}</span></div>
           <div style="display:flex;justify-content:space-between"><span>Rec. Size (2 ATR):</span> <span style="color:var(--gold)">${posSizeStr}</span></div>
@@ -1201,29 +1207,68 @@ function setupChartLegend(chart, container, symbol, prices, candleSeries) {
 
       if (activePatternsList) {
         patternsHtml = `
-          <div style="border-top:1px solid rgba(255,255,255,0.15);padding-top:6px;margin-top:6px">
-            <div style="color:#c9d1d9;margin-bottom:4px;font-weight:bold">🧩 Active Pattern Stats</div>
+          <div style="border-top:1px solid var(--border);padding-top:6px;margin-top:6px">
+            <div style="color:var(--text);margin-bottom:4px;font-weight:bold">🧩 Active Pattern Stats</div>
             ${activePatternsList}
           </div>
         `;
+      }
+      if (container.id === 'inspectorChartContainer') {
+        const insightsBar = document.getElementById('inspectorInsightsBar');
+        if (insightsBar) {
+          const wkCol = stats.weeklyTrend.isWeeklyBull ? 'var(--green)' : 'var(--red)';
+          const wkTxt = stats.weeklyTrend.isWeeklyBull ? 'ขาขึ้น (Weekly Bull)' : 'ขาลง (Weekly Bear)';
+          const rsPct = stats.rs ? stats.rs.percentile : null;
+          const rsTxt = rsPct != null ? `RS ${rsPct}% (${stats.rs.raw}%)` : 'RS —';
+          const biasTh = netScore >= 5 ? 'ขาขึ้นแข็งแกร่ง' : netScore >= 1 ? 'เอนเอียงขาขึ้น' : netScore <= -5 ? 'ขาลงชัดเจน' : netScore <= -1 ? 'เอนเอียงขาลง' : 'แกว่งออกข้าง (กลาง)';
+          let earnBadge = '<span style="color:var(--green)">✅ ไม่มีงบใกล้เคียง</span>';
+          if (meta.earnings && meta.earnings.date) {
+            const dTo = meta.earnings.days_to_earnings;
+            if (dTo !== null && dTo >= 0 && dTo <= 7) {
+              earnBadge = `<span style="color:var(--red)">⚠️ งบออกใน ${dTo} วัน (${meta.earnings.date})</span>`;
+            } else if (dTo !== null && dTo >= 0) {
+              earnBadge = `📅 งบ: ${meta.earnings.date} (อีก ${dTo} วัน)`;
+            }
+          }
+          insightsBar.innerHTML = `
+            <div class="insight-card">
+              <div class="k">1. แนวโน้ม &amp; ความแข็งแกร่ง</div>
+              <div class="v"><span style="color:${wkCol}">${wkTxt}</span><br><span style="font-size:.74rem;color:var(--muted)">RSI ${stats.rsi || '—'} · ${rsTxt}</span></div>
+            </div>
+            <div class="insight-card">
+              <div class="k">2. สัญญาณรวม (Technical Bias)</div>
+              <div class="v" style="color:${confluenceColor}">${biasTh} <span style="font-size:.74rem;color:var(--muted)">(${netScore > 0 ? '+' : ''}${netScore.toFixed(1)})</span></div>
+            </div>
+            <div class="insight-card">
+              <div class="k">3. คำเตือนงบ (Earnings)</div>
+              <div class="v">${earnBadge}</div>
+            </div>
+            <div class="insight-card">
+              <div class="k">4. สถิติย้อนหลัง (รายละเอียด)</div>
+              <details class="insight-details">
+                <summary>🔍 ดู Pattern Stats ละเอียด</summary>
+                <div class="insight-details-body">${accuracyHtml}${patternsHtml || '<span style="color:var(--muted)">ไม่มี Pattern พิเศษ</span>'}</div>
+              </details>
+            </div>
+          `;
+        }
       }
     } else {
       accuracyHtml = `<div style="margin-top:4px">Not enough data</div>`;
     }
 
+    const volTxt = barVol >= 1e6 ? (barVol/1e6).toFixed(1) + 'M' : (barVol/1e3).toFixed(0) + 'K';
     legend.innerHTML = `
-      ${earningsHtml}
-      <div style="font-weight:bold;font-size:13px;margin-bottom:2px;">${symbol} <span style="font-size:10px;color:var(--muted);font-weight:normal;margin-left:4px">${priceData.time}</span></div>
-      ${sectorHtml}
-      <div style="display:flex;gap:6px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:6px;font-size:10px;color:var(--muted)">
-        <span>O: <span style="color:${color}">${priceData.open.toFixed(2)}</span></span>
-        <span>H: <span style="color:${color}">${priceData.high.toFixed(2)}</span></span>
-        <span>L: <span style="color:${color}">${priceData.low.toFixed(2)}</span></span>
-        <span>C: <span style="color:${color}">${priceData.close.toFixed(2)}</span></span>
-        <span>Vol: <span style="color:${color}">${(barVol >= 1e6 ? (barVol/1e6).toFixed(1) + 'M' : (barVol/1e3).toFixed(0) + 'K')}</span></span>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-variant-numeric:tabular-nums">
+        <strong>${symbol}</strong>
+        <span style="color:var(--muted)">${priceData.time}</span>
+        <span>O:<b style="color:${color}">${priceData.open.toFixed(2)}</b></span>
+        <span>H:<b style="color:${color}">${priceData.high.toFixed(2)}</b></span>
+        <span>L:<b style="color:${color}">${priceData.low.toFixed(2)}</b></span>
+        <span>C:<b style="color:${color}">${priceData.close.toFixed(2)}</b></span>
+        <span style="color:var(--muted)">Vol:${volTxt}</span>
+        <span style="font-size:10px;color:var(--muted)"><span style="color:#58a6ff">●</span>20 <span style="color:#d29922">●</span>50 <span style="color:#a371f7">●</span>200</span>
       </div>
-      ${accuracyHtml}
-      ${patternsHtml}
     `;
   };
 
@@ -1258,13 +1303,14 @@ async function initFavChart(symbol) {
     container.classList.remove('chart-loading');
     container.classList.add('chart-container');
 
+    const theme = getChartTheme();
     const chart = LightweightCharts.createChart(container, {
       width: container.clientWidth,
       height: container.clientHeight || 560,
-      layout: { background: { type: 'solid', color: '#0d1117' }, textColor: '#c9d1d9' },
-      grid: { vertLines: { color: 'rgba(240, 246, 252, 0.05)' }, horzLines: { color: 'rgba(240, 246, 252, 0.05)' } },
+      layout: { background: { type: 'solid', color: theme.bg2 }, textColor: theme.text },
+      grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      timeScale: { borderColor: 'rgba(240, 246, 252, 0.1)' }
+      timeScale: { borderColor: theme.border }
     });
 
     const resizeObserver = new ResizeObserver(entries => {
@@ -1816,7 +1862,7 @@ async function loadRankedCandidates() {
         } else if (scoreVal >= 80) {
           histExpPill = `<div style="font-size:0.67rem;padding:1px 5px;border-radius:4px;background:rgba(0,255,200,0.12);color:var(--cyan);white-space:nowrap;margin-top:2px">Hist: 58.7% Win · +0.48R</div>`;
         } else if (scoreVal >= 70) {
-          histExpPill = `<div style="font-size:0.67rem;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.08);color:var(--muted);white-space:nowrap;margin-top:2px">Hist: 52.0% Win · +0.22R</div>`;
+          histExpPill = `<div style="font-size:0.67rem;padding:1px 5px;border-radius:4px;background:var(--bg3);color:var(--muted);white-space:nowrap;margin-top:2px">Hist: 52.0% Win · +0.22R</div>`;
         } else {
           histExpPill = `<div style="font-size:0.67rem;padding:1px 5px;border-radius:4px;background:rgba(255,75,75,0.12);color:var(--red);white-space:nowrap;margin-top:2px">Hist: 45.0% Win · -0.05R</div>`;
         }
@@ -3371,7 +3417,7 @@ async function runAnalysis() {
           <span style="font-size:.85rem;color:var(--cyan)">${done}/${totalTasks} tasks • ${elapsed}s</span>
           <span style="font-size:.85rem;color:var(--cyan)">${pct}%</span>
         </div>
-        <div style="height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden">
+        <div style="height:6px;background:var(--bg3);border-radius:3px;overflow:hidden">
           <div style="height:100%;width:${pct}%;background:var(--cyan);transition:width .3s;border-radius:3px"></div>
         </div>
       </div>

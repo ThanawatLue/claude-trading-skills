@@ -1,4 +1,29 @@
-/* Valuation Overlay (5Y P/E Bands + Forward P/E) & S&P 500 Shiller CAPE Trend */
+/* Valuation Overlay (5Y P/E Bands + Forward P/E), 3-Mode Leading Trend Chart & S&P 500 Shiller CAPE */
+
+let CURRENT_TREND_MODE = 'rs';
+window._inspectorPrices = null;
+window._inspectorValuation = null;
+window._macroDriverCache = window._macroDriverCache || {};
+
+function setInspectorTrendMode(mode) {
+  CURRENT_TREND_MODE = mode || 'rs';
+  document.querySelectorAll('#trendModeTabs .subtab-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tmode === CURRENT_TREND_MODE);
+  });
+  renderActiveInspectorTrend();
+}
+
+function renderActiveInspectorTrend() {
+  const containerId = 'inspectorPeChartContainer';
+  if (!document.getElementById(containerId)) return;
+  if (CURRENT_TREND_MODE === 'rs') {
+    renderRsLineChart(containerId, window._inspectorPrices);
+  } else if (CURRENT_TREND_MODE === 'macro') {
+    renderMacroDriverChart(containerId);
+  } else {
+    renderStockPeTrendChart(containerId, window._inspectorValuation);
+  }
+}
 
 async function applyStockValuationOverlay(container, candleSeries, symbol, options = {}) {
   if (!container || !candleSeries || !symbol) return;
@@ -72,15 +97,204 @@ async function applyStockValuationOverlay(container, candleSeries, symbol, optio
     }
 
     if (isInspector) {
-      renderStockPeTrendChart('inspectorPeChartContainer', v);
+      window._inspectorValuation = v;
+      if (CURRENT_TREND_MODE === 'pe') {
+        renderStockPeTrendChart('inspectorPeChartContainer', v);
+      }
     }
   } catch (_) {
     // Non-blocking overlay
   }
 }
 
+function renderRsLineChart(containerId, prices) {
+  const container = typeof containerId === 'string' ? document.getElementById(containerId) : containerId;
+  const sub = document.getElementById('inspectorTrendSubtitle');
+  if (!container) return;
+  if (container._resizeObserver) { container._resizeObserver.disconnect(); delete container._resizeObserver; }
+
+  const bench = window.BENCHMARK_DATA;
+  const mktLabel = (typeof currentMarket !== 'undefined' && currentMarket === 'TH') ? 'SET Index' : 'S&P 500';
+  if (!Array.isArray(prices) || prices.length < 15 || !Array.isArray(bench) || bench.length < 15) {
+    container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">กำลังรอข้อมูลเทียบดัชนี (${mktLabel}) เพื่อคำนวณ RS Line…</div>`;
+    if (sub) sub.textContent = `เทียบกับ ${mktLabel}`;
+    return;
+  }
+
+  const benchMap = new Map(bench.map(b => [b.time, b.close]));
+  const rawRs = [];
+  for (const bar of prices) {
+    const bc = benchMap.get(bar.time);
+    if (bc && bc > 0 && bar.close > 0) {
+      rawRs.push({ time: bar.time, ratio: bar.close / bc });
+    }
+  }
+  if (rawRs.length < 15) {
+    container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">ข้อมูลวันเทรดตรงกับ ${mktLabel} ไม่เพียงพอ</div>`;
+    return;
+  }
+
+  const baseRatio = rawRs[0].ratio;
+  const rsData = rawRs.map(pt => ({ time: pt.time, value: Number(((pt.ratio / baseRatio) * 100).toFixed(2)) }));
+  const sma50 = rsData.map((_, i) => i < 49 ? null : {
+    time: rsData[i].time,
+    value: Number((rsData.slice(i - 49, i + 1).reduce((a, b) => a + b.value, 0) / 50).toFixed(2)),
+  }).filter(Boolean);
+
+  const latestRs = rsData[rsData.length - 1].value;
+  const latestSma = sma50.length ? sma50[sma50.length - 1].value : latestRs;
+  const maxRs = Math.max(...rsData.slice(-250).map(d => d.value));
+  const nearHigh = latestRs >= maxRs * 0.97;
+
+  if (sub) {
+    if (nearHigh && latestRs > latestSma) {
+      sub.innerHTML = `<span style="color:var(--green)">🟢 RS Line ใกล้/ทำ New High เทียบ ${mktLabel} — เงินกำลังไหลเข้านำราคา</span>`;
+    } else if (latestRs >= latestSma) {
+      sub.innerHTML = `<span style="color:var(--green)">🟢 RS อยู่เหนือเส้นค่าเฉลี่ย 50 วัน — แข็งแกร่งกว่า ${mktLabel}</span>`;
+    } else {
+      sub.innerHTML = `<span style="color:var(--red)">🔴 RS ต่ำกว่าเส้นค่าเฉลี่ย 50 วัน — อ่อนแอกว่า ${mktLabel} (ระวังเงินไหลออก)</span>`;
+    }
+  }
+
+  container.innerHTML = '';
+  const theme = getChartTheme();
+  const chart = LightweightCharts.createChart(container, {
+    width: container.clientWidth || 800,
+    height: container.clientHeight || 250,
+    layout: { background: { color: theme.bg2 }, textColor: theme.text },
+    grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
+    timeScale: { borderColor: theme.border, rightOffset: 10 },
+    leftPriceScale: { visible: true, borderColor: theme.border },
+    rightPriceScale: { visible: false },
+  });
+  const ro = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      if (entry.contentRect.width > 0 && entry.contentRect.height > 0) chart.resize(entry.contentRect.width, entry.contentRect.height);
+    }
+  });
+  ro.observe(container);
+  container._resizeObserver = ro;
+
+  const rsSeries = chart.addAreaSeries({
+    priceScaleId: 'left',
+    lineColor: '#1d4ed8',
+    topColor: 'rgba(29, 78, 216, 0.18)',
+    bottomColor: 'rgba(29, 78, 216, 0.02)',
+    lineWidth: 2,
+    title: `RS vs ${mktLabel}`,
+  });
+  rsSeries.setData(rsData);
+
+  if (sma50.length) {
+    const smaLine = chart.addLineSeries({
+      priceScaleId: 'left',
+      color: '#b45309',
+      lineWidth: 1,
+      lineStyle: 2,
+      title: 'RS SMA50',
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
+    smaLine.setData(sma50);
+  }
+  chart.timeScale().fitContent();
+}
+
+async function renderMacroDriverChart(containerId) {
+  const container = typeof containerId === 'string' ? document.getElementById(containerId) : containerId;
+  const sub = document.getElementById('inspectorTrendSubtitle');
+  if (!container) return;
+  if (container._resizeObserver) { container._resizeObserver.disconnect(); delete container._resizeObserver; }
+
+  const isTH = typeof currentMarket !== 'undefined' && currentMarket === 'TH';
+  const macroSym = isTH ? 'THB=X' : '^TNX';
+  const macroTitle = isTH ? 'USD/THB (ค่าเงินบาท)' : 'US 10Y Treasury Yield (%)';
+
+  container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">⏳ กำลังโหลดข้อมูล ${macroTitle}…</div>`;
+  try {
+    let bars = window._macroDriverCache[macroSym];
+    if (!bars) {
+      const res = await fetch(`/api/history/${encodeURIComponent(macroSym)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      bars = await res.json();
+      if (Array.isArray(bars) && bars.length) window._macroDriverCache[macroSym] = bars;
+    }
+    if (CURRENT_TREND_MODE !== 'macro') return;
+    if (!Array.isArray(bars) || bars.length < 20) {
+      container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">ไม่มีข้อมูล ${macroTitle}</div>`;
+      return;
+    }
+
+    const lineData = bars.map(b => ({ time: b.time, value: Number(b.close.toFixed(3)) }));
+    const sma20 = lineData.map((_, i) => i < 19 ? null : {
+      time: lineData[i].time,
+      value: Number((lineData.slice(i - 19, i + 1).reduce((a, b) => a + b.value, 0) / 20).toFixed(3)),
+    }).filter(Boolean);
+
+    const latest = lineData[lineData.length - 1].value;
+    const latestSma = sma20.length ? sma20[sma20.length - 1].value : latest;
+    if (sub) {
+      if (isTH) {
+        sub.innerHTML = latest > latestSma
+          ? `<span style="color:var(--red)">⚠️ USD/THB (${latest.toFixed(2)}) สูงกว่า SMA20 — บาทอ่อนค่า มักกดดัน Fund Flow หุ้นใหญ่ไทย (บวกเฉพาะหุ้นส่งออก)</span>`
+          : `<span style="color:var(--green)">🟢 USD/THB (${latest.toFixed(2)}) ต่ำกว่า SMA20 — บาทแข็งค่า เอื้อต่อ Fund Flow ไหลเข้า SET</span>`;
+      } else {
+        sub.innerHTML = latest > latestSma
+          ? `<span style="color:var(--red)">⚠️ US 10Y Yield (${latest.toFixed(2)}%) สูงกว่า SMA20 — ดอกเบี้ยขาขึ้น มักกดดันหุ้น Growth/Tech</span>`
+          : `<span style="color:var(--green)">🟢 US 10Y Yield (${latest.toFixed(2)}%) อ่อนตัวต่ำกว่า SMA20 — ลดแรงกดดัน Valuation หนุนตลาดหุ้น</span>`;
+      }
+    }
+
+    container.innerHTML = '';
+    const theme = getChartTheme();
+    const chart = LightweightCharts.createChart(container, {
+      width: container.clientWidth || 800,
+      height: container.clientHeight || 250,
+      layout: { background: { color: theme.bg2 }, textColor: theme.text },
+      grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
+      timeScale: { borderColor: theme.border, rightOffset: 10 },
+      leftPriceScale: { visible: true, borderColor: theme.border },
+      rightPriceScale: { visible: false },
+    });
+    const ro = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) chart.resize(entry.contentRect.width, entry.contentRect.height);
+      }
+    });
+    ro.observe(container);
+    container._resizeObserver = ro;
+
+    const mSeries = chart.addAreaSeries({
+      priceScaleId: 'left',
+      lineColor: '#6d28d9',
+      topColor: 'rgba(109, 40, 217, 0.16)',
+      bottomColor: 'rgba(109, 40, 217, 0.02)',
+      lineWidth: 2,
+      title: macroTitle,
+    });
+    mSeries.setData(lineData);
+
+    if (sma20.length) {
+      const smaLine = chart.addLineSeries({
+        priceScaleId: 'left',
+        color: '#b45309',
+        lineWidth: 1,
+        lineStyle: 2,
+        title: 'SMA20',
+        lastValueVisible: false,
+        priceLineVisible: false,
+      });
+      smaLine.setData(sma20);
+    }
+    chart.timeScale().fitContent();
+  } catch (e) {
+    container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">โหลดข้อมูล ${macroTitle} ไม่สำเร็จ: ${e.message}</div>`;
+  }
+}
+
 function renderStockPeTrendChart(containerId, v) {
   const container = typeof containerId === 'string' ? document.getElementById(containerId) : containerId;
+  const sub = document.getElementById('inspectorTrendSubtitle');
   if (!container) return;
 
   if (container._resizeObserver) {
@@ -91,7 +305,11 @@ function renderStockPeTrendChart(containerId, v) {
   const series = Array.isArray(v?.pe_series) ? v.pe_series : [];
   if (series.length < 2) {
     container.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">ยังไม่มีข้อมูลงบ 5 ปีสำหรับวาดกราฟ Trend P/E ของ ${v?.symbol || ''}</div>`;
+    if (sub) sub.textContent = 'ไม่มีข้อมูลงบ 5 ปี';
     return;
+  }
+  if (sub) {
+    sub.textContent = `Trailing ${v.trailing_pe ?? 'N/A'}x · Forward ${v.forward_pe ?? 'N/A'}x · 5Y Mean ${v.pe_mean_5y ?? 'N/A'}x (${v.valuation_signal || v.pe_zone})`;
   }
 
   container.innerHTML = '';

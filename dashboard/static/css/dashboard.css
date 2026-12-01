@@ -2154,12 +2154,54 @@ th.sort-desc::after { content: '↓'; opacity: 1; color: var(--cyan); }
 }
 
 .inspector-pe-chart-box {
-  height: 230px;
+  height: 250px;
   width: 100%;
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid var(--border);
   background: var(--bg2);
+}
+
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.insight-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+}
+
+.insight-card .k {
+  font-size: 0.68rem;
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.insight-card .v {
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.insight-details summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+
+.insight-details-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--text);
 }
 
 .inspector-plan-grid {
@@ -2205,7 +2247,7 @@ th.sort-desc::after { content: '↓'; opacity: 1; color: var(--cyan); }
   .inspector-chart-box {
     height: 380px;
   }
-  .verdict-strip {
+  .verdict-strip, .insights-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -257,17 +257,23 @@
 
       <div id="inspectorPlanGrid" class="inspector-plan-grid"></div>
 
+      <div id="inspectorInsightsBar" class="insights-grid" style="margin-top:10px"></div>
+
       <div id="inspectorValuationStrip" class="valuation-strip" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;margin-top:10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:.8rem">
         <div style="color:var(--muted)">กำลังรอข้อมูล P/E Valuation...</div>
       </div>
 
       <div id="inspectorPeChartWrap" class="inspector-pe-wrap">
         <div class="inspector-pe-header">
-          <span>📈 5-Year Historical P/E Trend (แนวโน้ม P/E ย้อนหลัง 5 ปี)</span>
-          <span style="font-size:.74rem;font-weight:500;color:var(--muted)">เส้นประ: Cheap (-1SD) / 5Y Mean / Expensive (+1SD) / Forward P/E</span>
+          <div class="screener-subtabs" id="trendModeTabs" style="margin-bottom:0">
+            <button class="subtab-pill active" data-tmode="rs" type="button" onclick="setInspectorTrendMode('rs')">📈 RS Line (นำราคา)</button>
+            <button class="subtab-pill" data-tmode="macro" type="button" onclick="setInspectorTrendMode('macro')">🏛️ Macro (^TNX / USD-THB)</button>
+            <button class="subtab-pill" data-tmode="pe" type="button" onclick="setInspectorTrendMode('pe')">💰 5Y P/E Trend</button>
+          </div>
+          <span id="inspectorTrendSubtitle" style="font-size:.76rem;font-weight:600;color:var(--muted)">กำลังวิเคราะห์แนวโน้ม...</span>
         </div>
         <div id="inspectorPeChartContainer" class="inspector-pe-chart-box">
-          <div style="padding:24px;text-align:center;color:var(--muted);font-size:.8rem">เลือกหุ้นเพื่อดูกราฟ Trend P/E ย้อนหลัง 5 ปี</div>
+          <div style="padding:24px;text-align:center;color:var(--muted);font-size:.8rem">เลือกหุ้นเพื่อดูกราฟแนวโน้ม</div>
         </div>
       </div>
     </section>

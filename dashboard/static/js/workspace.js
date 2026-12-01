@@ -298,14 +298,18 @@ async function openChartInspector(symbol, meta = null) {
 
   chartEl.dataset.loaded = '';
   chartEl.dataset.symbol = symbol;
-  chartEl.innerHTML = '<div style="padding:32px;color:var(--muted);text-align:center">⏳ กำลังโหลดกราฟราคาขนาดใหญ่และ 5Y P/E Trend…</div>';
+  chartEl.innerHTML = '<div style="padding:32px;color:var(--muted);text-align:center">⏳ กำลังโหลดกราฟราคาขนาดใหญ่…</div>';
+  const insightsBar = document.getElementById('inspectorInsightsBar');
+  if (insightsBar) insightsBar.innerHTML = '';
+  const trendSub = document.getElementById('inspectorTrendSubtitle');
+  if (trendSub) trendSub.textContent = 'กำลังวิเคราะห์แนวโน้ม…';
   const valStrip = document.getElementById('inspectorValuationStrip');
   if (valStrip) {
     valStrip.innerHTML = `<div style="color:var(--muted)">⏳ กำลังโหลดข้อมูล P/E Valuation ของ ${symbol}…</div>`;
   }
   const peBox = document.getElementById('inspectorPeChartContainer');
   if (peBox) {
-    peBox.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">⏳ กำลังโหลดกราฟ Trend P/E ย้อนหลัง 5 ปีของ ${symbol}…</div>`;
+    peBox.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);font-size:.82rem">⏳ กำลังโหลดกราฟแนวโน้มของ ${symbol}…</div>`;
   }
   const panel = document.getElementById('chartInspectorPanel');
   if (panel && panel.getBoundingClientRect().top < 0) {
