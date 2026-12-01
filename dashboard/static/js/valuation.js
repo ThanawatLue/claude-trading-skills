@@ -2,11 +2,19 @@
 
 async function applyStockValuationOverlay(container, candleSeries, symbol) {
   if (!container || !candleSeries || !symbol) return;
+  const setStripMsg = (msg) => {
+    const strip = container.nextElementSibling;
+    if (strip && strip.classList && strip.classList.contains('valuation-strip')) {
+      strip.innerHTML = `<div style="color:var(--muted)">${msg}</div>`;
+    }
+  };
   try {
     const res = await fetch(`/api/valuation/${encodeURIComponent(symbol)}`);
-    if (!res.ok) return;
+    if (container.dataset.symbol && container.dataset.symbol !== symbol) return;
+    if (!res.ok) { setStripMsg(`ไม่มีข้อมูล P/E Valuation สำหรับ ${symbol}`); return; }
     const v = await res.json();
-    if (!v || !v.ok) return;
+    if (container.dataset.symbol && container.dataset.symbol !== symbol) return;
+    if (!v || !v.ok) { setStripMsg(`ไม่มีข้อมูล P/E Valuation สำหรับ ${symbol}`); return; }
 
     // Draw 5-Year Historical P/E Price Bands on the candlestick chart
     const bands = [

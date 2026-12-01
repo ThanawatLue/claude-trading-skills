@@ -297,7 +297,12 @@ async function openChartInspector(symbol, meta = null) {
   document.querySelectorAll(`[data-inspect-symbol="${symbol}"]`).forEach(r => r.classList.add('screener-row-active'));
 
   chartEl.dataset.loaded = '';
+  chartEl.dataset.symbol = symbol;
   chartEl.innerHTML = '<div style="padding:24px;color:var(--muted);text-align:center">⏳ กำลังโหลดกราฟและ Valuation Bands…</div>';
+  const oldStrip = chartEl.nextElementSibling;
+  if (oldStrip && oldStrip.classList && oldStrip.classList.contains('valuation-strip')) {
+    oldStrip.innerHTML = `<div style="color:var(--muted)">⏳ กำลังโหลดข้อมูล P/E Valuation ของ ${symbol}…</div>`;
+  }
   if (typeof initGenericChart === 'function') {
     await initGenericChart(chartEl, symbol, plan);
   }
