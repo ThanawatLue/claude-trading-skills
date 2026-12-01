@@ -1,143 +1,3 @@
-const LEGENDS = {
-  breadth: {
-    title: '📊 คู่มือ: Market Breadth Score',
-    html: `<div class="legend-section">
-      <h3>คะแนนสุขภาพตลาด (0–100)</h3>
-      <div class="legend-row"><div class="legend-symbol" style="color:#00e676">🟢 80-100</div><div class="legend-desc"><strong>Strong</strong> — แข็งแรงมาก ซื้อได้เต็มที่</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:#8bc34a">🟢 60-79</div><div class="legend-desc"><strong>Healthy</strong> — ตลาดดี เดินหน้าต่อ</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:#ffd700">🟡 40-59</div><div class="legend-desc"><strong>Neutral</strong> — ไม่ชัดเจน เลือกหุ้นมากขึ้น</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:#ff9800">🟠 20-39</div><div class="legend-desc"><strong>Weakening</strong> — ตลาดอ่อน ลดความเสี่ยง</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:#f44336">🔴 0-19</div><div class="legend-desc"><strong>Critical</strong> — อันตราย ⛔ อย่าซื้อเพิ่ม</div></div>
-      <h3 style="margin-top:12px">Theory: Stan Weinstein's Stage Analysis</h3>
-      <p style="font-size:.8rem;color:var(--muted)">วิเคราะห์สุขภาพตลาดโดยดูจาก "จำนวนหุ้นที่เต้นระบำตามตลาด" ไม่ใช่แค่ดัชนีเดียว</p>
-      <div class="legend-row"><div class="legend-symbol">High Score</div><div class="legend-desc">ตลาดอยู่ใน Stage 2 (ขาขึ้น) หุ้นส่วนใหญ่มีส่วนร่วม — เทรดได้เต็มที่</div></div>
-      <div class="legend-row"><div class="legend-symbol">Low Score</div><div class="legend-desc">ตลาดอยู่ใน Stage 4 (ขาลง) หรือเปราะบาง — ควรลดพอร์ตหรือถือเงินสด</div></div>
-      <div class="legend-row"><div class="legend-symbol">Components</div><div class="legend-desc">ดู % หุ้นเหนือเส้น SMA 200, 150, 50 วัน และ Advance-Decline Line</div></div>
-    </div>`
-  },
-  uptrend: {
-    title: '📈 คู่มือ: Uptrend Ratio Score',
-    html: `<div class="legend-section">
-      <h3>Uptrend Analyzer วัดอะไร?</h3>
-      <div class="legend-desc" style="margin-bottom:12px">วัดว่า % ของหุ้นในตลาดที่อยู่ใน uptrend จริงๆ — ต่างจาก Breadth ที่วัด MA crossing</div>
-      <h3>Zone</h3>
-      <div class="legend-row"><div class="legend-symbol"><span class="zone-StrongBull">Strong Bull</span></div><div class="legend-desc">80%+ ของหุ้นอยู่ใน uptrend — ซื้อเต็มที่</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="zone-Bull">Bull</span></div><div class="legend-desc">ตลาดขาขึ้นกว้าง — เปิด position ใหม่ได้</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="zone-Neutral">Neutral</span></div><div class="legend-desc">ตลาดผสม — เลือกเฉพาะหุ้นแข็งแกร่ง</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="zone-Cautious">Cautious</span></div><div class="legend-desc">ตลาดอ่อนแอ — ลด size ลง</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="zone-Bear">Bear</span></div><div class="legend-desc">ขาลง — ถือเงินสด</div></div>
-    </div>`
-  },
-  ibd: {
-    title: '📉 คู่มือ: IBD Distribution Day Monitor',
-    html: `<div class="legend-section">
-      <h3>Distribution Day คืออะไร?</h3>
-      <div class="legend-desc">วันที่ดัชนีปิดลดลง ≥0.2% พร้อมปริมาณสูงกว่าวันก่อน — สัญญาณ Institutional Selling</div>
-      <h3 style="margin-top:12px">ระดับความเสี่ยง</h3>
-      <div class="legend-row"><div class="legend-symbol"><span class="risk-NORMAL">NORMAL</span></div><div class="legend-desc">DD น้อย ตลาดปกติ</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="risk-CAUTION">CAUTION</span></div><div class="legend-desc">เริ่มระวัง ลด position size</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="risk-HIGH">HIGH</span></div><div class="legend-desc">หยุดซื้อใหม่ เพิ่มเงินสด</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="risk-SEVERE">SEVERE</span></div><div class="legend-desc">ขายออก รอ Follow-Through Day</div></div>
-      <h3 style="margin-top:12px">Theory: William O'Neil's Distribution Days</h3>
-      <p style="font-size:.8rem;color:var(--muted)">ตรวจจับ "รอยเท้าของรายใหญ่" ผ่านดัชนี (S&P500 / NASDAQ)</p>
-      <div class="legend-row"><div class="legend-symbol">Distribution Day</div><div class="legend-desc">วันที่ดัชนีปิดลบพร้อมวอลุ่มสูงกว่าวันก่อน — รายใหญ่เริ่มทิ้งของ</div></div>
-      <div class="legend-row"><div class="legend-symbol">DD Count</div><div class="legend-desc">สะสมเกิน 5-6 วันในช่วงสั้นๆ = สัญญาณจบคะแนนขาขึ้น (Market Top)</div></div>
-    </div>`
-  },
-  exposure: {
-    title: '🛡️ คู่มือ: Exposure Coach',
-    html: `<div class="legend-section">
-      <h3>Theory: Progressive Exposure (Minervini)</h3>
-      <p style="font-size:.8rem;color:var(--muted)">"ความเสี่ยงมาก่อนกำไรเสมอ" — ปรับขนาดพอร์ตตามความง่ายของตลาด</p>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--red)">CASH_PRIORITY</div><div class="legend-desc">ตลาดอันตราย ⛔ ถือเงินสดไว้ก่อน ไม่ควรซื้อ (composite &lt; 30)</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--red)">REDUCE_ONLY</div><div class="legend-desc">ตลาดเสี่ยงสูง ให้ขายหุ้นที่เริ่มเสียทรง ห้ามซื้อเพิ่ม (composite &lt; 50)</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--green)">NEW_ENTRY_ALLOWED</div><div class="legend-desc">ตลาดเป็นใจ ให้ขยายฐานการลงทุนได้ตาม Exposure Ceiling (composite ≥ 50)</div></div>
-    </div>`
-  },
-  vcp: {
-    title: '🔍 คู่มือ: VCP & SEPA Strategy',
-    html: `<div class="legend-section">
-      <h3>Theory: Mark Minervini's VCP Pattern</h3>
-      <p style="font-size:.8rem;color:var(--muted)">ค้นหา "หุ้นที่มีพลังแฝง" ผ่านการบีบตัวของราคา (Volatility Contraction)</p>
-      <div class="legend-row"><div class="legend-symbol">Trend Template</div><div class="legend-desc">หุ้นต้องเป็นขาขึ้น Stage 2 (SMA เรียงตัวสวย) ก่อนสแกน</div></div>
-      <div class="legend-row"><div class="legend-symbol">Contractions</div><div class="legend-desc">การบีบตัวของราคา (T1, T2, T3) ที่แคบลงเรื่อยๆ พร้อมวอลุ่มแห้งสนิท</div></div>
-      <div class="legend-row"><div class="legend-symbol">Pivot Point</div><div class="legend-desc">จุดตัดสินใจที่ราคาจะ "ระเบิด" (Breakout) ออกจากฐานราคาที่แคบที่สุด</div></div>
-
-      <h3 style="margin-top:12px">State ของหุ้น (Execution State)</h3>
-      <div class="legend-row"><div class="legend-symbol"><span class="state-pill bg-green">Pre-breakout</span></div><div class="legend-desc">กำลังสะสมพลัง ใกล้ Pivot — น่าสนใจที่สุด</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="state-pill bg-green">Breakout</span></div><div class="legend-desc">ผ่าน Pivot แล้ว — ยังเป็นโอกาสถ้าไม่เกิน 5% จากจุดซื้อ</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="state-pill bg-orange">Extended</span></div><div class="legend-desc">ขึ้นมาแล้ว (5-10%) — เสี่ยงถ้าจะไล่ราคา รอ Pullback</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="state-pill bg-red">Overextended</span></div><div class="legend-desc">ราคาห่างจากเส้นค่าเฉลี่ยมากเกินไป (>50% จาก SMA200) — ห้ามซื้อเด็ดขาด</div></div>
-      <div class="legend-row"><div class="legend-symbol"><span class="state-pill bg-red">Damaged</span></div><div class="legend-desc">Pattern เสียหาย หรือหลุดแนวรับสำคัญ — หลีกเลี่ยง</div></div>
-
-      <h3 style="margin-top:12px">Dynamic Pattern Stats</h3>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">Context-Aware</div><div class="legend-desc">สแกนแพทเทิร์นล่าสุด (Breakout, Volume Climax ฯลฯ) แล้วคำนวณ <strong>Win Rate</strong> ถ้ายอมถือข้ามวัน</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--green)">Win Rate &gt;60%</div><div class="legend-desc">โอกาสชนะสูง ให้ <strong>ถือข้ามวัน (Hold/Buy ATC)</strong></div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--red)">Win Rate ต่ำ</div><div class="legend-desc">แนวโน้มไม่ดี ให้ <strong>ชิงขายทำกำไร หรือ ชะลอการซื้อ</strong></div></div>
-    </div>`
-  },
-  breakout: {
-    title: '🎯 คู่มือ: Breakout Trade Plan',
-    html: `<div class="legend-section">
-      <h3>Theory: Van Tharp's R-Multiple & Risk Management</h3>
-      <div class="legend-row"><div class="legend-symbol">Signal Entry</div><div class="legend-desc">จุดเข้าซื้อที่ดีที่สุด (Pivot + 0.1%)</div></div>
-      <div class="legend-row"><div class="legend-symbol">Stop Loss</div><div class="legend-desc">จุดที่ทฤษฎีผิดทาง (Natural Low) — ห้ามฝืนถือ</div></div>
-      <div class="legend-row"><div class="legend-symbol">Target (2R)</div><div class="legend-desc">เป้าหมายกำไรขั้นต่ำ (ต้องเป็น 2 เท่าของความเสี่ยงเพื่อให้กำไรสุทธิเป็นบวก)</div></div>
-      <div class="legend-row"><div class="legend-symbol">Position Size</div><div class="legend-desc">คำนวณจำนวนหุ้นให้เสียเงินไม่เกิน X% ของพอร์ตหากผิดทาง</div></div>
-    </div>`
-  },
-  downtrend: {
-    title: '⏱️ คู่มือ: Downtrend Duration Analysis',
-    html: `<div class="legend-section">
-      <h3>Theory: Historical Cycle Statistics</h3>
-      <div class="legend-desc" style="margin-bottom:12px">วิเคราะห์ข้อมูลในอดีตว่าช่วงตลาดขาลงมักจะกินเวลากี่วัน เพื่อให้เรา "ไม่รีบเข้าซื้อเร็วเกินไป" ในช่วงที่ตลาดยังปรับฐานไม่จบ</div>
-      <div class="legend-row"><div class="legend-symbol">Median Case</div><div class="legend-desc">ระยะเวลาปกติที่การพักตัวมักจะจบลง</div></div>
-    </div>`
-  },
-  earnings: {
-    title: '📈 คู่มือ: Earnings Trade Analyzer',
-    html: `<div class="legend-section">
-      <h3>5-Factor Scoring System (Post-Earnings Drift)</h3>
-      <div class="legend-row"><div class="legend-symbol">Gap & Go</div><div class="legend-desc">ค้นหาหุ้นที่เบรกเอาท์ด้วยแรงกระโดดหลังงบออก (Positive Surprise)</div></div>
-      <div class="legend-row"><div class="legend-symbol">Grade A</div><div class="legend-desc">โมเมนตัมแข็งแกร่งที่สุด — มีโอกาสวิ่งต่อได้หลายสัปดาห์</div></div>
-    </div>`
-  },
-  canslim: {
-    title: '🏆 คู่มือ: CANSLIM Screener',
-    html: `<div class="legend-section">
-      <h3>Theory: William O'Neil's CANSLIM</h3>
-      <p style="font-size:.8rem;color:var(--muted)">7 ปัจจัยที่หุ้นชั้นนำต้องมีก่อนวิ่งใหญ่ (Phase 3 — Full 7 components)</p>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">C — Current Earnings</div><div class="legend-desc">กำไรไตรมาสล่าสุด +25%+ YoY (น้ำหนัก 15%)</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">A — Annual Growth</div><div class="legend-desc">กำไรรายปี CAGR +25%+ ใน 3 ปี (น้ำหนัก 15%)</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">N — New High/Product</div><div class="legend-desc">ราคาใกล้ 52-week high หรือมีผลิตภัณฑ์ใหม่ (น้ำหนัก 15%)</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">S — Supply/Demand</div><div class="legend-desc">Up/Down Volume Ratio สะสมแบบ Accumulation (น้ำหนัก 15%)</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">L — Leadership RS</div><div class="legend-desc">RS Percentile ≥80 — หุ้นต้องแข็งแกร่งกว่า S&P500 (น้ำหนัก 15%)</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">I — Institutional</div><div class="legend-desc">Institutional holders ≥30 คน หรือ ownership ≥20% (น้ำหนัก 10%)</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">M — Market Direction</div><div class="legend-desc">ตลาดต้องอยู่ใน uptrend — ห้ามซื้อในตลาดขาลง (น้ำหนัก 15%)</div></div>
-
-      <h3 style="margin-top:12px">Dynamic Pattern Stats</h3>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--cyan)">Context-Aware</div><div class="legend-desc">สแกนแพทเทิร์นล่าสุด (Breakout, Volume Climax ฯลฯ) แล้วคำนวณ <strong>Win Rate</strong> ถ้ายอมถือข้ามวัน</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--green)">Win Rate &gt;60%</div><div class="legend-desc">โอกาสชนะสูง ให้ <strong>ถือข้ามวัน (Hold/Buy ATC)</strong></div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--red)">Win Rate ต่ำ</div><div class="legend-desc">แนวโน้มไม่ดี ให้ <strong>ชิงขายทำกำไร หรือ ชะลอการซื้อ</strong></div></div>
-
-      <h3 style="margin-top:12px">Score Interpretation</h3>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--green)">≥90 Exceptional+</div><div class="legend-desc">Multi-bagger setup — all components near-perfect</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--green)">70-89 Strong</div><div class="legend-desc">Solid CANSLIM candidate — consider buying</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--gold)">50-69 Average</div><div class="legend-desc">Watchlist — wait for improvement</div></div>
-      <div class="legend-row"><div class="legend-symbol" style="color:var(--red)">&lt;50 Weak</div><div class="legend-desc">Avoid — does not meet CANSLIM criteria</div></div>
-    </div>`
-  },
-  tools: {
-    title: '🛠️ ทฤษฎีเบื้องหลัง Indicators',
-    html: `<div class="legend-section">
-      <div class="legend-row"><div class="legend-symbol">SMA 200/150</div><div class="legend-desc">Long-term Trend — ถ้าราคาอยู่ใต้เส้นนี้ ห้ามซื้อเด็ดขาด (Stage 4)</div></div>
-      <div class="legend-row"><div class="legend-symbol">RS Rank</div><div class="legend-desc">Relative Strength (O'Neil) — หุ้นต้องแข็งแกร่งกว่าตลาด (เป้า >80)</div></div>
-      <div class="legend-row"><div class="legend-symbol">ATR</div><div class="legend-desc">Average True Range — วัดความผันผวนเพื่อตั้งจุด Stop Loss ที่เหมาะสม</div></div>
-      <div class="legend-row"><div class="legend-symbol">VCP</div><div class="legend-desc">Volatility Contraction — การสะสมพลังของราคาก่อนการวิ่งรอบใหญ่</div></div>
-    </div>`
-  }
-};
-
 function toggleGuide() {
   const content = document.getElementById('guideContent');
   const icon = document.getElementById('guideToggleIcon');
@@ -197,7 +57,7 @@ async function fetchBenchmarkData(m) {
 let VCP_SORT = { col: 'composite_score', dir: -1 };
 let CANSLIM_SORT = { col: 'composite_score', dir: -1 };
 let _canslimResults = [];
-let CURRENT_DASHBOARD_TAB = 'main';
+let CURRENT_DASHBOARD_TAB = 'overview';
 
 // --- FAVORITES & WATCHLIST JS LOGIC ---
 let _starredStocks = JSON.parse(localStorage.getItem('starred_stocks') || '[]');
@@ -1272,7 +1132,7 @@ function setupChartLegend(chart, container, symbol, prices, candleSeries) {
       </div>`;
 
       accuracyHtml = `
-        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:6px;margin-bottom:8px">
+        <div style="background:var(--bg3);border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:6px;margin-bottom:8px">
           ${badgeRow}
           <div style="display:flex;justify-content:space-between"><span>ATR (14):</span> <span>${atrStr}</span></div>
           <div style="display:flex;justify-content:space-between"><span>Rec. Size (2 ATR):</span> <span style="color:var(--gold)">${posSizeStr}</span></div>
@@ -1636,38 +1496,7 @@ function loadSettings() {
   if (accountLabel) accountLabel.textContent = currentMarket === 'TH' ? 'Account Size (฿)' : 'Account Size ($)';
 }
 
-// ─── THEME TOGGLE ────────────────────────────────────────────────────────────
-function applyTheme(theme) {
-  if (theme === 'light') {
-    document.documentElement.setAttribute('data-theme', 'light');
-    const t = document.getElementById('themeToggle'); if (t) t.textContent = '☼';
-  } else {
-    document.documentElement.removeAttribute('data-theme');
-    const t = document.getElementById('themeToggle'); if (t) t.textContent = '☾';
-  }
-}
-function toggleTheme() {
-  const current = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
-  const next = current === 'light' ? 'dark' : 'light';
-  localStorage.setItem('theme', next);
-  applyTheme(next);
-}
-// Apply theme as early as possible (before paint) to avoid flash
-(function initTheme(){
-  const saved = localStorage.getItem('theme');
-  if (saved === 'light') applyTheme('light');
-})();
-// Chart palette helper — reads current CSS variables so charts adapt to theme
-function getChartTheme() {
-  const s = getComputedStyle(document.documentElement);
-  return {
-    bg: s.getPropertyValue('--bg').trim() || '#0d1117',
-    text: s.getPropertyValue('--text').trim() || '#e6edf3',
-    border: s.getPropertyValue('--border').trim() || '#30363d',
-    green: s.getPropertyValue('--green').trim() || '#3fb950',
-    red: s.getPropertyValue('--red').trim() || '#f85149',
-  };
-}
+// Theme & getChartTheme moved to workspace.js
 
 function getSettings() {
   const defaults = currentMarket === 'TH'
@@ -1680,18 +1509,11 @@ function getSettings() {
   };
 }
 
-function showLegend(key) {
-  document.getElementById('modalTitle').textContent = LEGENDS[key].title;
-  let html = LEGENDS[key].html;
-  const benchmarkName = currentMarket === 'TH' ? 'SET Index' : 'S&P500';
-  html = html.replace(/S&amp;P500/g, benchmarkName).replace(/S&P500/g, benchmarkName);
-  document.getElementById('modalBody').innerHTML = html;
-  document.getElementById('modalOverlay').classList.add('open');
-}
-function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+// showLegend & closeModal moved to legends.js
 
 async function setMarket(m) {
   currentMarket = m;
+  if (typeof INSPECTOR_CURRENT_SYMBOL !== 'undefined') INSPECTOR_CURRENT_SYMBOL = null;
   const url = new URL(window.location.href);
   url.searchParams.set('market', m);
   window.history.replaceState({}, '', url.toString());
@@ -1700,7 +1522,6 @@ async function setMarket(m) {
   const btn = document.getElementById(`mkt-${m}`);
   if (btn) btn.classList.add('active');
 
-  // Dynamic currency label swap & account size default
   const accountLabel = document.getElementById('labelAccountSize');
   if (accountLabel) {
     accountLabel.textContent = m === 'TH' ? 'Account Size (฿)' : 'Account Size ($)';
@@ -1711,16 +1532,35 @@ async function setMarket(m) {
   }
   saveSettings();
 
-  // Pre-fetch benchmark data for the market (SPY for US, ^SET.BK for TH)
-  await fetchBenchmarkData(m);
+  if (typeof TAB_DIRTY !== 'undefined') {
+    TAB_DIRTY.screener = true;
+    TAB_DIRTY.portfolio = true;
+    TAB_DIRTY.performance = true;
+    TAB_DIRTY.lab = true;
+  }
 
-  await refreshHistoryList();
-  await loadData();
-  await paperRefresh();
-  await loadArenaDashboard();
-  if (CURRENT_DASHBOARD_TAB === 'results') await loadSignalResults();
-  if (CURRENT_DASHBOARD_TAB === 'decisions') await loadTradeDecisions();
-  if (CURRENT_DASHBOARD_TAB === 'edge') await loadEdgeLab();
+  await Promise.all([
+    fetchBenchmarkData(m),
+    refreshHistoryList(),
+    loadData(),
+  ]);
+
+  if (CURRENT_DASHBOARD_TAB === 'screener' && typeof autoSelectInspectorStock === 'function') {
+    autoSelectInspectorStock();
+  } else if (CURRENT_DASHBOARD_TAB === 'portfolio') {
+    await Promise.all([paperRefresh(), loadTradeDecisions()]);
+    if (typeof TAB_DIRTY !== 'undefined') TAB_DIRTY.portfolio = false;
+  } else if (CURRENT_DASHBOARD_TAB === 'performance') {
+    await loadSignalResults();
+    if (typeof TAB_DIRTY !== 'undefined') TAB_DIRTY.performance = false;
+  } else if (CURRENT_DASHBOARD_TAB === 'lab') {
+    if (typeof CURRENT_LAB_SUBTAB !== 'undefined' && CURRENT_LAB_SUBTAB === 'arena') {
+      await loadArenaDashboard();
+    } else {
+      await loadEdgeLab();
+    }
+    if (typeof TAB_DIRTY !== 'undefined') TAB_DIRTY.lab = false;
+  }
 }
 
 async function refreshHistoryList() {
@@ -1761,34 +1601,41 @@ async function loadData(at) {
     const res = await fetch(url);
     RAW_DATA = await res.json();
 
+    const usOnly = currentMarket === 'US';
+    const thOnly = currentMarket === 'TH';
+
     const step1 = RAW_DATA._step1_breadth || RAW_DATA.breadth;
     if (step1) renderBreadth(step1);
     if (RAW_DATA.exposure) renderExposure(RAW_DATA.exposure);
-    loadMarketCapeTrend();
-    renderIBD(RAW_DATA.ibd);
-    renderEarnings(RAW_DATA.earnings_trade);
+
     renderBreakoutPlan(RAW_DATA.breakout_plan);
-    renderUptrend(RAW_DATA.uptrend);
-    renderDowntrend(RAW_DATA.downtrend);
     renderCANSLIM(RAW_DATA.canslim);
-    renderThaiSwing(RAW_DATA.thai_swing);
-    renderThaiBreadth(RAW_DATA.thai_breadth);
-    renderThaiSectorHeatmap(RAW_DATA.thai_sector_heatmap);
-    renderThaiWatchlists(RAW_DATA.thai_watchlists);
-    renderThaiDividends(RAW_DATA.thai_dividends);
 
-    // Render US TV Suite
-    renderUsBreadth(RAW_DATA.us_breadth_tv);
-    renderUsSectorHeatmap(RAW_DATA.us_sector_heatmap);
-    renderUsWatchlists(RAW_DATA.us_watchlists);
-    renderUsDividends(RAW_DATA.us_dividends);
+    if (usOnly) {
+      loadMarketCapeTrend();
+      renderIBD(RAW_DATA.ibd);
+      renderEarnings(RAW_DATA.earnings_trade);
+      renderUptrend(RAW_DATA.uptrend);
+      renderDowntrend(RAW_DATA.downtrend);
+      renderUsBreadth(RAW_DATA.us_breadth_tv);
+      renderUsSectorHeatmap(RAW_DATA.us_sector_heatmap);
+      renderUsWatchlists(RAW_DATA.us_watchlists);
+      renderUsDividends(RAW_DATA.us_dividends);
+    }
 
-    const usOnly = currentMarket === 'US';
-    const thOnly = currentMarket === 'TH';
-    // US-only sections (IBD, Earnings, Downtrend, US TV Suite)
-    ['ibdSection','ibdCard','earnSection','earnCard',
+    if (thOnly) {
+      renderThaiSwing(RAW_DATA.thai_swing);
+      renderThaiBreadth(RAW_DATA.thai_breadth);
+      renderThaiSectorHeatmap(RAW_DATA.thai_sector_heatmap);
+      renderThaiWatchlists(RAW_DATA.thai_watchlists);
+      renderThaiDividends(RAW_DATA.thai_dividends);
+    }
+
+    // Strict US-only sections (includes S&P 500 Shiller CAPE!)
+    ['capeSection','capeCard',
+     'ibdSection','ibdCard','earnSection','earnCard',
      'downtrendSection','downtrendCard',
-     'usSuiteSection',
+     'usSuiteSection','pillEarnings',
      'usBreadthSection','usBreadthCard',
      'usSectorSection','usSectorCard',
      'usWatchlistsSection','usWatchlistsCard',
@@ -1796,7 +1643,7 @@ async function loadData(at) {
       const el = document.getElementById(id);
       if (el) el.style.display = usOnly ? '' : 'none';
     });
-    // Uptrend Analyzer is US-only — hide on TH and show SET breadth proxy instead
+
     const uptrendNote = document.getElementById('uptrendUsNote');
     const uptrendCard = document.getElementById('uptrendCard');
     const thProxy = document.getElementById('thBreadthProxyCard');
@@ -1806,9 +1653,8 @@ async function loadData(at) {
       thProxy.style.display = thOnly ? '' : 'none';
       if (thOnly) renderThBreadthProxy(RAW_DATA.thai_breadth || RAW_DATA._step1_breadth);
     }
-    // CANSLIM: visible for both US and TH (backend runs it for both markets)
-    // Thai Swing + TH Suite — TH only
-    ['thaiSwingSection','thaiSwingCard',
+
+    ['thaiSwingSection','thaiSwingCard','pillThaiSwing',
      'thaiSuiteSection',
      'thBreadthSection','thBreadthCard',
      'thSectorSection','thSectorCard',
@@ -1819,8 +1665,11 @@ async function loadData(at) {
     });
 
     updateVCP();
-    renderFavoritesCard();
+    if (CURRENT_DASHBOARD_TAB === 'portfolio') {
+      renderFavoritesCard();
+    }
     renderFreshnessBanner(RAW_DATA._freshness);
+    if (typeof updateVerdictStrip === 'function') updateVerdictStrip(RAW_DATA);
     loadRankedCandidates();
 
     const runAt = RAW_DATA._run_at || '';
@@ -1922,6 +1771,10 @@ async function loadRankedCandidates() {
 
     const passed = data.passed || [];
     _lastDualCheckCandidates = passed;
+    if (typeof updateVerdictStrip === 'function') updateVerdictStrip(RAW_DATA, passed.length);
+    if (CURRENT_DASHBOARD_TAB === 'screener' && typeof INSPECTOR_CURRENT_SYMBOL !== 'undefined' && !INSPECTOR_CURRENT_SYMBOL && typeof autoSelectInspectorStock === 'function') {
+      autoSelectInspectorStock();
+    }
     if (data.regime_allowed && !passed.length) {
       body.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">ยังไม่มีหุ้นที่ผ่าน Dual-Check วันนี้ (ดู near-miss ด้านล่าง)</td></tr>`;
     } else if (passed.length) {
@@ -2019,8 +1872,8 @@ async function loadRankedCandidates() {
             <div id="dcChart-${i}" class="chart-loading" style="height:360px;width:100%;border-radius:8px"></div>
 
             <!-- 360° Stock Decision Card -->
-            <div style="margin-top:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:8px;padding:12px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px;flex-wrap:wrap;gap:8px">
+            <div style="margin-top:12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid var(--border);padding-bottom:8px;flex-wrap:wrap;gap:8px">
                 <div style="font-weight:bold;font-size:13px;display:flex;align-items:center;gap:8px">
                   <span>🎯 360° Decision & Execution Card: <b>${sym}</b></span>
                   ${extHtml}
@@ -2030,20 +1883,20 @@ async function loadRankedCandidates() {
                 </button>
               </div>
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;font-size:11px">
-                <div style="background:rgba(0,0,0,0.2);padding:8px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.05)">
+                <div style="background:var(--bg3);padding:8px 10px;border-radius:6px;border:1px solid var(--border)">
                   <div style="color:var(--muted);font-weight:600;margin-bottom:4px">TRADE SETUP (2R)</div>
                   <div style="display:flex;justify-content:space-between"><span>Entry:</span> <b style="color:var(--cyan)">${curSign}${entryPx.toFixed(2)}</b></div>
                   <div style="display:flex;justify-content:space-between"><span>Stop Loss:</span> <b style="color:var(--red)">${curSign}${stopPx.toFixed(2)}</b></div>
                   <div style="display:flex;justify-content:space-between"><span>Target:</span> <b style="color:var(--green)">${curSign}${targetPx.toFixed(2)}</b></div>
                   <div style="display:flex;justify-content:space-between"><span>Risk / Share:</span> <span>${curSign}${riskPerShare.toFixed(2)} (${entryPx > 0 ? (riskPerShare / entryPx * 100).toFixed(1) : 0}%)</span></div>
                 </div>
-                <div style="background:rgba(0,0,0,0.2);padding:8px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.05)">
+                <div style="background:var(--bg3);padding:8px 10px;border-radius:6px;border:1px solid var(--border)">
                   <div style="color:var(--muted);font-weight:600;margin-bottom:4px">POSITION SIZING (25% CAP)</div>
                   <div style="display:flex;justify-content:space-between"><span>Rec. Shares:</span> <b style="color:var(--gold)">${recShares.toLocaleString()} shares ${currentMarket === 'TH' ? '(Lot 100)' : ''}</b></div>
                   <div style="display:flex;justify-content:space-between"><span>Position Value:</span> <span>${curSign}${totalTradeCost.toLocaleString(undefined, {maximumFractionDigits:0})} (${allocPct.toFixed(1)}%)</span></div>
                   <div style="display:flex;justify-content:space-between"><span>Risk on Capital:</span> <span style="color:var(--red)">${curSign}${totalRiskAmt.toLocaleString(undefined, {maximumFractionDigits:0})} (${(totalRiskAmt / acct * 100).toFixed(2)}%)</span></div>
                 </div>
-                <div style="background:rgba(0,0,0,0.2);padding:8px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.05)">
+                <div style="background:var(--bg3);padding:8px 10px;border-radius:6px;border:1px solid var(--border)">
                   <div style="color:var(--muted);font-weight:600;margin-bottom:4px">STATISTICAL EDGES</div>
                   <div style="display:flex;justify-content:space-between"><span>Confluence:</span> <b style="color:${(c.confluence?.net_score || 0) >= 1 ? 'var(--green)' : 'var(--text)'}">${c.confluence?.label || 'Neutral'} (${conf})</b></div>
                   <div style="display:flex;justify-content:space-between"><span>Day Bias:</span> <span>${c.day_bias?.day || '—'} WR ${bias} (Med: ${c.day_bias?.median_return != null ? c.day_bias.median_return + '%' : '—'}) [N=${c.day_bias?.count || 0}]</span></div>
@@ -2078,13 +1931,32 @@ async function loadRankedCandidates() {
 
 let _lastDualCheckCandidates = [];
 function toggleDualCheckRow(i, symbol) {
+  const cand = _lastDualCheckCandidates[i] || null;
+  if (document.getElementById('chartInspectorPanel') && typeof openChartInspector === 'function') {
+    openChartInspector(symbol, cand);
+    return;
+  }
   const row = document.getElementById(`dcDetail-${i}`);
   if (!row) return;
   const isHidden = row.style.display === 'none';
   row.style.display = isHidden ? 'table-row' : 'none';
   if (isHidden) {
-    const cand = _lastDualCheckCandidates[i] || null;
     initGenericChart(`dcChart-${i}`, symbol, cand?.plan || null);
+  }
+}
+
+function autoSelectInspectorStock() {
+  if (typeof openChartInspector !== 'function') return;
+  if (_lastDualCheckCandidates && _lastDualCheckCandidates.length) {
+    openChartInspector(_lastDualCheckCandidates[0].symbol, _lastDualCheckCandidates[0]);
+    return;
+  }
+  if (RAW_DATA?.vcp?.results?.length) {
+    openChartInspector(RAW_DATA.vcp.results[0].symbol, RAW_DATA.vcp.results[0]);
+    return;
+  }
+  if (currentMarket === 'TH' && RAW_DATA?.thai_swing?.results?.length) {
+    openChartInspector(RAW_DATA.thai_swing.results[0].symbol, RAW_DATA.thai_swing.results[0]);
   }
 }
 
@@ -2212,128 +2084,7 @@ async function initGenericChart(containerId, symbol, plan = null) {
   }
 }
 
-async function applyStockValuationOverlay(container, candleSeries, symbol) {
-  if (!container || !candleSeries || !symbol) return;
-  try {
-    const res = await fetch(`/api/valuation/${encodeURIComponent(symbol)}`);
-    if (!res.ok) return;
-    const v = await res.json();
-    if (!v || !v.ok) return;
-
-    // Draw 5-Year Historical P/E Price Bands on the candlestick chart
-    const bands = [
-      { price: v.implied_cheap_price, color: '#2ea44f', title: v.pe_low_band ? `5Y Cheap (${v.pe_low_band}x)` : '5Y Cheap' },
-      { price: v.implied_fair_price, color: '#d29922', title: v.pe_mean_5y ? `5Y Mean P/E (${v.pe_mean_5y}x)` : '5Y Mean P/E' },
-      { price: v.implied_expensive_price, color: '#cf222e', title: v.pe_high_band ? `5Y Exp (${v.pe_high_band}x)` : '5Y Exp' },
-    ];
-    bands.forEach(b => {
-      if (b.price && Number(b.price) > 0) {
-        candleSeries.createPriceLine({
-          price: Number(b.price),
-          color: b.color,
-          lineWidth: 1,
-          lineStyle: 3, // Dotted so it stays distinct from Entry/Stop/Target
-          axisLabelVisible: true,
-          title: b.title,
-        });
-      }
-    });
-
-    // Render compact valuation badge strip below the chart
-    let strip = container.nextElementSibling;
-    if (!strip || !strip.classList || !strip.classList.contains('valuation-strip')) {
-      strip = document.createElement('div');
-      strip.className = 'valuation-strip';
-      strip.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;margin-top:6px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:.78rem;';
-      container.insertAdjacentElement('afterend', strip);
-    }
-    const zoneColors = { CHEAP: 'var(--green)', FAIR: 'var(--gold)', EXPENSIVE: 'var(--red)', UNKNOWN: 'var(--muted)' };
-    const zCol = zoneColors[v.pe_zone] || 'var(--muted)';
-    const tPe = v.trailing_pe != null ? `${v.trailing_pe.toFixed(1)}x` : 'N/A';
-    const fPe = v.forward_pe != null ? `${v.forward_pe.toFixed(1)}x` : 'N/A';
-    const mPe = v.pe_mean_5y != null ? `${v.pe_mean_5y.toFixed(1)}x` : 'N/A';
-    const gStr = v.eps_growth_est_pct != null ? ` (${v.eps_growth_est_pct >= 0 ? '+' : ''}${v.eps_growth_est_pct.toFixed(1)}% EPS)` : '';
-    strip.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
-        <span><strong>Trailing P/E:</strong> ${tPe}</span>
-        <span><strong>Forward P/E:</strong> <span style="color:var(--cyan);font-weight:700">${fPe}</span>${gStr}</span>
-        <span><strong>5Y Mean P/E:</strong> ${mPe}</span>
-        <span style="padding:2px 8px;border-radius:999px;background:${zCol}22;color:${zCol};font-weight:700">${v.valuation_signal || v.pe_zone}</span>
-      </div>
-      <div style="color:var(--muted)">${v.verdict_th || ''}</div>
-    `;
-  } catch (_) {
-    // Non-blocking overlay
-  }
-}
-
-async function loadMarketCapeTrend() {
-  const container = document.getElementById('capeTrendChart');
-  const sel = document.getElementById('capeMonthsSelect');
-  if (!container) return;
-  const months = sel ? parseInt(sel.value || '120', 10) : 120;
-  try {
-    const res = await fetch(`/api/market-cape?months=${months}`);
-    const data = await res.json();
-    if (!data || !data.ok || !Array.isArray(data.series) || !data.series.length) {
-      document.getElementById('capeGuidance').textContent = '⚠️ ไม่สามารถโหลดข้อมูล Shiller CAPE ได้ในขณะนี้';
-      return;
-    }
-
-    const zoneColors = { CHEAP: 'var(--green)', FAIR: 'var(--cyan)', ELEVATED: 'var(--gold)', EXPENSIVE: 'var(--red)' };
-    const zCol = zoneColors[data.zone] || 'var(--text)';
-    document.getElementById('capeCurrent').textContent = `${Number(data.current_cape).toFixed(2)}x`;
-    document.getElementById('capeCurrent').style.color = zCol;
-    document.getElementById('capeZone').textContent = data.zone || '—';
-    document.getElementById('capeZone').style.color = zCol;
-    document.getElementById('capeMean').textContent = `${data.all_time_mean}x / ${data.all_time_median}x`;
-    document.getElementById('capePercentile').textContent = `${data.percentile}%`;
-    document.getElementById('capeGuidance').textContent = `As of ${data.as_of} (${data.source}) — ${data.guidance || ''}`;
-
-    if (container._resizeObserver) {
-      container._resizeObserver.disconnect();
-      delete container._resizeObserver;
-    }
-    container.innerHTML = '';
-    const theme = getChartTheme();
-    const chart = LightweightCharts.createChart(container, {
-      width: container.clientWidth || 600,
-      height: container.clientHeight || 260,
-      layout: { background: { color: theme.bg }, textColor: theme.text },
-      grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
-      timeScale: { borderColor: theme.border },
-      rightPriceScale: { borderColor: theme.border },
-    });
-    const ro = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
-          chart.resize(entry.contentRect.width, entry.contentRect.height);
-        }
-      }
-    });
-    ro.observe(container);
-    container._resizeObserver = ro;
-
-    const areaSeries = chart.addAreaSeries({
-      lineColor: '#58a6ff',
-      topColor: 'rgba(88, 166, 255, 0.35)',
-      bottomColor: 'rgba(88, 166, 255, 0.02)',
-      lineWidth: 2,
-      title: 'Shiller CAPE',
-    });
-    areaSeries.setData(data.series.map(pt => ({ time: pt.time, value: pt.value })));
-
-    if (data.all_time_mean) {
-      areaSeries.createPriceLine({ price: data.all_time_mean, color: '#2ea44f', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `Mean ${data.all_time_mean}x` });
-    }
-    areaSeries.createPriceLine({ price: 25, color: '#d29922', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: 'Elevated 25x' });
-    areaSeries.createPriceLine({ price: 32, color: '#cf222e', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: 'Expensive 32x' });
-
-    chart.timeScale().fitContent();
-  } catch (err) {
-    document.getElementById('capeGuidance').textContent = `⚠️ โหลด Shiller CAPE ล้มเหลว: ${err.message}`;
-  }
-}
+// Valuation overlay & CAPE trend moved to valuation.js
 
 function renderBreadth(b) {
   if (!b || !b.composite) return;
@@ -3387,9 +3138,14 @@ function renderVCPTable(results) {
 
 function toggleRow(i) {
   const r = document.getElementById('row-' + i);
+  if (!r) return;
+  const sym = r.previousElementSibling?.getAttribute('data-symbol');
+  if (sym && document.getElementById('chartInspectorPanel') && typeof openChartInspector === 'function') {
+    openChartInspector(sym);
+    return;
+  }
   const isOpen = r.classList.toggle('open');
-  if (isOpen) {
-    const sym = r.previousElementSibling.getAttribute('data-symbol');
+  if (isOpen && sym) {
     initChart(sym);
   }
 }
@@ -4965,54 +4721,7 @@ function paperToast(msg, tone) {
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3500);
 }
 
-function setDashboardTab(tab) {
-  CURRENT_DASHBOARD_TAB = tab;
-  const main = document.getElementById('mainDashboard');
-  const decisions = document.getElementById('tradeDecisionsDashboard');
-  const edge = document.getElementById('edgeLabDashboard');
-  const results = document.getElementById('signalResultsDashboard');
-  const arena = document.getElementById('aiBattleArenaDashboard');
-  const mainTab = document.getElementById('tab-main');
-  const decisionsTab = document.getElementById('tab-decisions');
-  const edgeTab = document.getElementById('tab-edge');
-  const resultsTab = document.getElementById('tab-results');
-  const arenaTab = document.getElementById('tab-arena');
-  const isMain = tab === 'main';
-  const isDecisions = tab === 'decisions';
-  const isEdge = tab === 'edge';
-  const isResults = tab === 'results';
-  const isArena = tab === 'arena';
-  if (main) main.style.display = isMain ? '' : 'none';
-  if (decisions) decisions.style.display = isDecisions ? '' : 'none';
-  if (edge) edge.style.display = isEdge ? '' : 'none';
-  if (results) results.style.display = isResults ? '' : 'none';
-  if (arena) arena.style.display = isArena ? '' : 'none';
-  if (mainTab) {
-    mainTab.classList.toggle('active', isMain);
-    mainTab.setAttribute('aria-selected', String(isMain));
-  }
-  if (decisionsTab) {
-    decisionsTab.classList.toggle('active', isDecisions);
-    decisionsTab.setAttribute('aria-selected', String(isDecisions));
-  }
-  if (edgeTab) {
-    edgeTab.classList.toggle('active', isEdge);
-    edgeTab.setAttribute('aria-selected', String(isEdge));
-  }
-  if (resultsTab) {
-    resultsTab.classList.toggle('active', isResults);
-    resultsTab.setAttribute('aria-selected', String(isResults));
-  }
-  if (arenaTab) {
-    arenaTab.classList.toggle('active', isArena);
-    arenaTab.setAttribute('aria-selected', String(isArena));
-  }
-  localStorage.setItem('dashboardTab', tab);
-  if (isDecisions) loadTradeDecisions();
-  if (isEdge) loadEdgeLab();
-  if (isResults) loadSignalResults();
-  if (isArena) loadArenaDashboard();
-}
+// setDashboardTab moved to workspace.js
 
 async function loadArenaDashboard() {
   const leaderBanner = document.getElementById('arenaLeaderBanner');
@@ -5938,10 +5647,8 @@ window.onload = async () => {
 
   await refreshHistoryList();
   await loadData();
-  await paperRefresh();
-  const savedTab = localStorage.getItem('dashboardTab') || 'main';
-  if (savedTab === 'results' || savedTab === 'decisions' || savedTab === 'edge' || savedTab === 'arena') setDashboardTab(savedTab);
-  else loadSignalResults();
+  const savedTab = localStorage.getItem('dashboardTab') || 'overview';
+  setDashboardTab(savedTab);
 };
 
 async function openPatternScreener() {

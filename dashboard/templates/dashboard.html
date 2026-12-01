@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trading Intelligence Dashboard</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<title>Trading Intelligence Workstation</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 </head>
@@ -40,71 +40,855 @@
 </div>
 
 
-
-<div class="dashboard-header" style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:12px">
-  <div>
-    <h1>Trading Intelligence Dashboard</h1>
+<!-- COMPACT WORKSTATION TOPBAR -->
+<header class="app-topbar">
+  <div class="app-brand">
+    <h1>Trading Intelligence</h1>
     <p class="subtitle" id="ts">กำลังโหลดข้อมูลระบบ...</p>
-    <div id="freshnessBanner" style="display:none;margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,152,0,.45);background:rgba(255,152,0,.12);color:var(--gold);font-size:.8rem;line-height:1.4"></div>
   </div>
-  <div class="dashboard-actions" style="display:flex;gap:8px;align-items:center">
-    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark theme" aria-label="Toggle theme">☾</button>
-    <button class="btn-secondary" id="exportBtn" onclick="exportToHTML()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px 16px;border-radius:10px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px">📥 Export HTML</button>
-    <button class="btn-secondary" id="patternScreenerBtn" onclick="openPatternScreener()" style="background:var(--bg3);border:1px solid var(--purple);color:var(--purple);padding:10px 16px;border-radius:10px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px">📊 Pattern Screener</button>
-    <button class="btn-primary" id="runBtn" onclick="runAnalysis()">🚀 Run Fresh Analysis</button>
-  </div>
-</div>
-
-<!-- SETTINGS PANEL -->
-<div class="settings-panel">
-  <div style="font-size:.8rem;color:var(--cyan);font-weight:700;white-space:nowrap">⚙️ ตั้งค่า Trade Plan</div>
-  <div class="settings-label-group">
-    <label id="labelAccountSize">Account Size (฿)</label>
-    <input class="settings-input" type="number" id="settingAccount" value="30000" min="1000" step="1000" onchange="saveSettings(); recalculateAndRenderBreakout()">
-  </div>
-  <div class="settings-label-group" style="min-width: 140px">
-    <div style="display:flex; justify-content:space-between; align-items:center; width:100%">
-      <label style="margin-bottom:0">Risk / Trade</label>
-      <span id="valRisk" style="color:var(--cyan); font-weight:bold; font-family:'JetBrains Mono',monospace; font-size:.85rem">1.0%</span>
+  <div class="topbar-controls">
+    <div class="mkt-segmented" role="group" aria-label="Market Switch">
+      <button class="mkt-btn active" id="mkt-TH" type="button" onclick="setMarket('TH')">🇹🇭 SET100</button>
+      <button class="mkt-btn" id="mkt-US" type="button" onclick="setMarket('US')">🇺🇸 S&amp;P 500</button>
     </div>
-    <input class="settings-slider" type="range" id="settingRisk" value="1.0" min="0.1" max="8" step="0.1" oninput="onSliderInput()" onchange="saveSettings()">
-  </div>
-  <div class="settings-label-group" style="min-width: 140px">
-    <div style="display:flex; justify-content:space-between; align-items:center; width:100%">
-      <label style="margin-bottom:0">Target</label>
-      <span id="valTarget" style="color:var(--cyan); font-weight:bold; font-family:'JetBrains Mono',monospace; font-size:.85rem">2.0R</span>
-    </div>
-    <input class="settings-slider" type="range" id="settingTarget" value="2.0" min="1" max="10" step="0.5" oninput="onSliderInput()" onchange="saveSettings()">
-  </div>
-  <div style="font-size:.72rem;color:var(--muted);max-width:280px">
-    ใช้คำนวณ <strong style="color:var(--text)">ราคาซื้อ / Stop Loss / เป้ากำไร / จำนวนหุ้น</strong> ใน Step 5 โดยอัตโนมัติ
-  </div>
-</div>
-
-<div class="market-selector" style="flex-wrap:wrap;gap:12px;align-items:center">
-  <button class="mkt-btn" id="mkt-US" onclick="setMarket('US')">🇺🇸 S&P 500 (USA)</button>
-  <button class="mkt-btn active" id="mkt-TH" onclick="setMarket('TH')">🇹🇭 SET100 (Thailand)</button>
-  <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
-    <span style="font-size:.75rem;color:var(--muted);white-space:nowrap">📅 ดูย้อนหลัง:</span>
-    <select id="historySelect" onchange="onHistoryChange()"
-      style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;font-size:.78rem;cursor:pointer;min-width:200px">
+    <select id="historySelect" onchange="onHistoryChange()" title="ดูข้อมูลย้อนหลัง"
+      style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:.78rem;cursor:pointer;min-width:170px">
       <option value="">⚡ ล่าสุด (Live)</option>
     </select>
-    <span id="historyBadge" style="display:none;background:rgba(255,152,0,.15);color:var(--orange);border-radius:4px;padding:3px 8px;font-size:.72rem;font-weight:700">HISTORY</span>
+    <span id="historyBadge" style="display:none;background:var(--bg3);color:var(--orange);border:1px solid var(--orange);border-radius:6px;padding:3px 8px;font-size:.72rem;font-weight:700">HISTORY</span>
+    <button class="btn-compact" type="button" onclick="toggleSettingsDrawer()" title="ตั้งค่า Account Size & Risk">⚙️ Settings</button>
+    <button class="btn-primary-compact" id="runBtn" type="button" onclick="runAnalysis()">🚀 Run Analysis</button>
+    <button class="theme-toggle" id="themeToggle" type="button" onclick="toggleTheme()" title="สลับ Light / Dark Mode" aria-label="Toggle theme" style="width:36px;height:36px;border-radius:8px;box-shadow:none">☾</button>
+  </div>
+</header>
+
+<div id="freshnessBanner" style="display:none;margin-bottom:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--orange);background:var(--bg2);color:var(--orange);font-size:.8rem;line-height:1.4"></div>
+
+<!-- COLLAPSIBLE SETTINGS DRAWER -->
+<div id="settingsDrawer" class="settings-drawer">
+  <div class="settings-panel" style="margin-bottom:0">
+    <div style="font-size:.8rem;color:var(--cyan);font-weight:700;white-space:nowrap">⚙️ Trade Plan Settings</div>
+    <div class="settings-label-group">
+      <label id="labelAccountSize">Account Size (฿)</label>
+      <input class="settings-input" type="number" id="settingAccount" value="30000" min="1000" step="1000" onchange="saveSettings(); recalculateAndRenderBreakout()">
+    </div>
+    <div class="settings-label-group" style="min-width: 140px">
+      <div style="display:flex; justify-content:space-between; align-items:center; width:100%">
+        <label style="margin-bottom:0">Risk / Trade</label>
+        <span id="valRisk" style="color:var(--cyan); font-weight:bold; font-family:var(--font-mono); font-size:.85rem">1.0%</span>
+      </div>
+      <input class="settings-slider" type="range" id="settingRisk" value="1.0" min="0.1" max="8" step="0.1" oninput="onSliderInput()" onchange="saveSettings()">
+    </div>
+    <div class="settings-label-group" style="min-width: 140px">
+      <div style="display:flex; justify-content:space-between; align-items:center; width:100%">
+        <label style="margin-bottom:0">Target</label>
+        <span id="valTarget" style="color:var(--cyan); font-weight:bold; font-family:var(--font-mono); font-size:.85rem">2.0R</span>
+      </div>
+      <input class="settings-slider" type="range" id="settingTarget" value="2.0" min="1" max="10" step="0.5" oninput="onSliderInput()" onchange="saveSettings()">
+    </div>
+    <button class="btn-compact" type="button" onclick="toggleSettingsDrawer()" style="margin-left:auto">✕ ปิด</button>
   </div>
 </div>
 
-<nav class="dashboard-tabs" aria-label="Dashboard views">
-  <button class="dashboard-tab active" id="tab-main" type="button" onclick="setDashboardTab('main')" aria-selected="true">Dashboard</button>
-  <button class="dashboard-tab" id="tab-decisions" type="button" onclick="setDashboardTab('decisions')" aria-selected="false">Trade Decisions</button>
-  <button class="dashboard-tab" id="tab-edge" type="button" onclick="setDashboardTab('edge')" aria-selected="false">Edge Lab</button>
-  <button class="dashboard-tab" id="tab-results" type="button" onclick="setDashboardTab('results')" aria-selected="false">Signal Results</button>
-  <button class="dashboard-tab" id="tab-arena" type="button" onclick="setDashboardTab('arena')" aria-selected="false">⚔️ AI Battle Arena</button>
+<!-- STICKY MARKET VERDICT STRIP -->
+<div class="verdict-strip" id="verdictStrip">
+  <div class="verdict-cell">
+    <span class="verdict-label">Market</span>
+    <span class="verdict-value" id="verdictMarketVal">🇹🇭 SET100 (TH)</span>
+  </div>
+  <div class="verdict-cell">
+    <span class="verdict-label">Breadth Score</span>
+    <span class="verdict-value" id="verdictBreadthVal">—</span>
+  </div>
+  <div class="verdict-cell">
+    <span class="verdict-label">Posture &amp; Max Exposure</span>
+    <span class="verdict-value" id="verdictRegimeVal">—</span>
+  </div>
+  <div class="verdict-cell">
+    <span class="verdict-label" id="verdictMacroLbl">SET Breadth</span>
+    <span class="verdict-value" id="verdictMacroVal">—</span>
+  </div>
+  <div class="verdict-cell" style="cursor:pointer" onclick="setDashboardTab('screener')">
+    <span class="verdict-label">Dual-Check Ready →</span>
+    <span class="verdict-value" id="verdictDualVal">—</span>
+  </div>
+</div>
+
+<!-- 5-WORKSPACE NAVIGATION -->
+<nav class="workspace-nav" aria-label="Dashboard views">
+  <button class="dashboard-tab active" id="tab-overview" type="button" onclick="setDashboardTab('overview')" aria-selected="true">1. Overview</button>
+  <button class="dashboard-tab" id="tab-screener" type="button" onclick="setDashboardTab('screener')" aria-selected="false">2. Screener &amp; Chart</button>
+  <button class="dashboard-tab" id="tab-portfolio" type="button" onclick="setDashboardTab('portfolio')" aria-selected="false">3. Portfolio &amp; Watchlist</button>
+  <button class="dashboard-tab" id="tab-performance" type="button" onclick="setDashboardTab('performance')" aria-selected="false">4. Performance</button>
+  <button class="dashboard-tab" id="tab-lab" type="button" onclick="setDashboardTab('lab')" aria-selected="false">5. Lab &amp; Tools</button>
 </nav>
 
-<div id="mainDashboard">
+<!-- ═══════════════ VIEW 1: OVERVIEW (MARKET PULSE) ═══════════════ -->
+<section id="view-overview">
+  <!-- STEP 1: MARKET BREADTH ANALYSIS -->
+<div class="section-title">📊 สเต็ป 1 — สุขภาพตลาด (Market Breadth + Uptrend Ratio) <button class="guide-btn" onclick="showLegend('breadth')">📖 คู่มือ</button></div>
+<div class="grid3">
+  <div class="card">
+    <div class="card-title">Market Breadth Score</div>
+    <div class="score-hero" id="mbScore">—</div>
+    <div class="score-badge" id="mbBadge">—</div>
+    <div class="progress-container"><div class="progress-bar" id="mbBar"></div></div>
+    <div id="mbExposure" style="font-weight:700;color:var(--gold);font-size:.9rem">—</div>
+  </div>
+  <div class="card" id="uptrendCard">
+    <div class="card-title">Uptrend Ratio Score <button class="guide-btn" onclick="showLegend('uptrend')">📖</button>
+      <small id="uptrendUsNote" style="display:none;font-size:.6rem;color:var(--orange);margin-left:6px">⚠️ US data only — hidden on TH</small>
+    </div>
+    <div id="uptrendScore" class="score-hero" style="color:var(--purple)">—</div>
+    <div id="uptrendZone" class="score-badge">—</div>
+    <div class="progress-container"><div class="progress-bar" id="uptrendBar"></div></div>
+    <div id="uptrendGuidance" style="font-weight:700;color:var(--gold);font-size:.85rem">—</div>
+    <div id="uptrendWarnings" style="margin-top:8px"></div>
+  </div>
+  <div class="card" id="thBreadthProxyCard" style="display:none">
+    <div class="card-title">SET Breadth (TH) <button class="guide-btn" onclick="showLegend('breadth')">📖</button></div>
+    <div id="thBreadthProxyScore" class="score-hero" style="color:var(--cyan)">—</div>
+    <div id="thBreadthProxyZone" class="score-badge">—</div>
+    <div class="progress-container"><div class="progress-bar" id="thBreadthProxyBar"></div></div>
+    <div id="thBreadthProxyGuidance" style="font-weight:700;color:var(--gold);font-size:.85rem">ใช้แทน US Uptrend บนตลาดไทย</div>
+  </div>
+  <div class="card" style="grid-column: span 1">
+    <div class="card-title">Breadth Components (6)</div>
+    <div id="mbComponents" style="display:grid;grid-template-columns:1fr;gap:8px"></div>
+  </div>
+</div>
 
-  <!-- Trading Decision Guide & Glossary -->
+<!-- STEP 3: EXPOSURE COACH -->
+<div class="section-title">🛡️ สเต็ป 3 — กลยุทธ์การลงเงิน (Exposure Coach) <button class="guide-btn" onclick="showLegend('exposure')">📖 คู่มือ</button></div>
+<div class="card" style="margin-bottom:32px">
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:10px 0">
+    <div><div id="expRec" style="font-size:1.3rem;font-weight:800">—</div><div style="font-size:.65rem;color:var(--muted)">RECOMMENDATION</div></div>
+    <div><div id="expCeiling" style="font-size:1.3rem;color:var(--cyan)">—</div><div style="font-size:.65rem;color:var(--muted)">MAX EXPOSURE</div></div>
+    <div><div id="expBias" style="font-size:1.3rem">—</div><div style="font-size:.65rem;color:var(--muted)">MARKET BIAS</div></div>
+    <div><div id="expConf" style="font-size:1.3rem">—</div><div style="font-size:.65rem;color:var(--muted)">CONFIDENCE</div></div>
+  </div>
+  <div class="logic-box" id="expRationale" style="margin-top:16px"></div>
+</div>
+
+<!-- STEP 2: IBD DISTRIBUTION DAY MONITOR -->
+<div class="section-title" id="ibdSection">📉 สเต็ป 2 — Distribution Day Monitor (IBD Method) <button class="guide-btn" onclick="showLegend('ibd')">📖 คู่มือ</button></div>
+<div class="card" id="ibdCard" style="margin-bottom:32px">
+  <div id="ibdContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล IBD — กรุณากด Run Fresh Analysis</div>
+</div>
+
+<!-- MARKET CAPE VALUATION TREND (US ONLY: S&P 500 SHILLER CAPE) -->
+<div class="section-title" id="capeSection" style="display:none;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <span>🏛️ Macro Valuation — S&amp;P 500 Shiller CAPE (PE10) Trend</span>
+  <select id="capeMonthsSelect" onchange="loadMarketCapeTrend()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:4px 10px;border-radius:8px;font-size:.78rem">
+    <option value="60">5 ปี (5Y)</option>
+    <option value="120" selected>10 ปี (10Y)</option>
+    <option value="240">20 ปี (20Y)</option>
+    <option value="600">50 ปี (50Y)</option>
+  </select>
+</div>
+<div class="card" id="capeCard" style="display:none;margin-bottom:24px">
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:6px 0">
+    <div><div id="capeCurrent" class="tabular-nums" style="font-size:1.25rem;font-weight:800">—</div><div style="font-size:.65rem;color:var(--muted)">SHILLER CAPE</div></div>
+    <div><div id="capeZone" style="font-size:1.1rem;font-weight:700">—</div><div style="font-size:.65rem;color:var(--muted)">VALUATION ZONE</div></div>
+    <div><div id="capeMean" class="tabular-nums" style="font-size:1.1rem;color:var(--cyan)">—</div><div style="font-size:.65rem;color:var(--muted)">HIST. MEAN / MEDIAN</div></div>
+    <div><div id="capePercentile" class="tabular-nums" style="font-size:1.1rem;color:var(--gold)">—</div><div style="font-size:.65rem;color:var(--muted)">HIST. PERCENTILE</div></div>
+  </div>
+  <div id="capeGuidance" style="font-size:.8rem;color:var(--muted);text-align:center;margin-top:6px">กำลังโหลดข้อมูล Shiller CAPE...</div>
+  <div id="capeTrendChart" style="height:250px;width:100%;margin-top:12px"></div>
+</div>
+
+  <div class="section-title" id="usSuiteSection" style="display:none">🇺🇸 ตลาดสหรัฐ — Breadth &amp; Sector Pulse</div>
+  <div id="usBreadthSection" style="display:none"></div>
+  <div class="card" id="usBreadthCard" style="display:none;margin-bottom:20px">
+    <div class="card-title">US Market Breadth (TV)</div>
+    <div id="usBreadthContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล US Breadth</div>
+  </div>
+  <div id="usSectorSection" style="display:none"></div>
+  <div class="card" id="usSectorCard" style="display:none;margin-bottom:20px">
+    <div class="card-title">🔥 US Sector Heatmap (TV)</div>
+    <div id="usSectorContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Sector Heatmap</div>
+  </div>
+
+  <div class="section-title" id="thaiSuiteSection">🇹🇭 ตลาดไทย — Breadth &amp; Sector Pulse</div>
+  <div id="thBreadthSection"></div>
+  <div class="card" id="thBreadthCard" style="margin-bottom:20px">
+    <div class="card-title">TH Market Breadth (TV)</div>
+    <div id="thBreadthContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล TH Breadth</div>
+  </div>
+  <div id="thSectorSection"></div>
+  <div class="card" id="thSectorCard" style="margin-bottom:20px">
+    <div class="card-title">🔥 TH Sector Heatmap (TV)</div>
+    <div id="thSectorContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Sector Heatmap</div>
+  </div>
+</section>
+
+<!-- ═══════════════ VIEW 2: SCREENER & CHART (MASTER-DETAIL SPLIT) ═══════════════ -->
+<section id="view-screener" style="display:none">
+  <div class="screener-subtabs" id="screenerSubtabs">
+    <button class="subtab-pill active" data-subtab="dualcheck" type="button" onclick="setScreenerSubtab('dualcheck')">✅ Dual-Check Shortlist</button>
+    <button class="subtab-pill" data-subtab="vcp" type="button" onclick="setScreenerSubtab('vcp')">🔍 VCP Screener</button>
+    <button class="subtab-pill" data-subtab="thaiswing" id="pillThaiSwing" type="button" onclick="setScreenerSubtab('thaiswing')">⚡ Thai Swing (3–5d)</button>
+    <button class="subtab-pill" data-subtab="canslim" type="button" onclick="setScreenerSubtab('canslim')">🏆 CANSLIM</button>
+    <button class="subtab-pill" data-subtab="breakout" type="button" onclick="setScreenerSubtab('breakout')">🎯 Breakout Plan</button>
+    <button class="subtab-pill" data-subtab="dividends" type="button" onclick="setScreenerSubtab('dividends')">💰 Dividends</button>
+    <button class="subtab-pill" data-subtab="watchlists" type="button" onclick="setScreenerSubtab('watchlists')">📋 Auto Watchlists</button>
+    <button class="subtab-pill" data-subtab="earnings" id="pillEarnings" style="display:none" type="button" onclick="setScreenerSubtab('earnings')">📈 Earnings (US)</button>
+  </div>
+
+  <div class="split-workspace">
+    <!-- LEFT MASTER PANE: ACTIVE SCREENER TABLE -->
+    <div class="screener-master-pane">
+      <div id="screener-pane-dualcheck">
+<!-- DUAL-CHECK SHORTLIST (primary recommendation) -->
+<div class="section-title" id="dualCheckSection">✅ Dual-Check Shortlist — Regime + Setup + Stage2 + RS + Earnings + Confluence + Day Bias
+  <button class="guide-btn" onclick="showLegend('vcp')">📖 คู่มือ</button>
+</div>
+<div class="card" style="margin-bottom:24px">
+  <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+    <div style="color:var(--muted);font-size:.8rem;line-height:1.4;max-width:760px">
+      กรอง VCP + Thai Swing: <b>NEW_ENTRY_ALLOWED</b>, Pre-breakout/Breakout, Stage&nbsp;2, pivot -2%…+3%, RS ≥ 80,
+      confluence net ≥ 1, day bias (overnight C→C win&gt;55% / intraday O→C win&gt;50%), overnight earnings &gt; 7 วัน
+      (TH overnight ต้อง verified earnings)
+    </div>
+    <select id="dualCheckHoldStyle" onchange="loadRankedCandidates()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px">
+      <option value="overnight">Overnight / Swing</option>
+      <option value="intraday">Intraday (ATC)</option>
+    </select>
+  </div>
+  <div id="dualCheckSummary" style="color:var(--muted);font-size:.85rem;margin-bottom:10px"></div>
+  <div style="overflow-x:auto">
+    <table style="width:100%;font-size:.85rem" id="dualCheckTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Symbol</th>
+          <th>Src</th>
+          <th>Score</th>
+          <th>State</th>
+          <th>RS%</th>
+          <th>Pivot%</th>
+          <th>Conf</th>
+          <th>Bias</th>
+          <th>Earnings</th>
+          <th>Gates</th>
+        </tr>
+      </thead>
+      <tbody id="dualCheckBody">
+        <tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">กำลังโหลด Dual-Check…</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <details id="dualCheckRejectedWrap" style="margin-top:12px">
+    <summary style="cursor:pointer;color:var(--muted);font-size:.85rem">Near-miss / rejected</summary>
+    <div id="dualCheckRejected" style="margin-top:8px;font-size:.8rem;color:var(--muted)"></div>
+  </details>
+</div>
+      </div>
+
+      <div id="screener-pane-vcp" style="display:none">
+<!-- STEP 4: VCP SCREENER -->
+<div class="section-title">🔍 สเต็ป 4 — สแกนหุ้น VCP (Mark Minervini Method)
+  <button class="guide-btn" onclick="showLegend('vcp')">📖 คู่มือ</button>
+  <button class="guide-btn" style="background:var(--purple)22;color:var(--purple);border-color:var(--purple)55" onclick="showLegend('tools')">🛠️ เครื่องมือ</button>
+</div>
+<div class="card" style="margin-bottom:24px">
+  <div class="card-title">Screening Funnel</div>
+  <div class="funnel" id="funnel"></div>
+</div>
+<div class="card">
+  <div class="card-title">ผลสแกนหุ้น</div>
+  <div style="display:flex;justify-content:space-between;margin-bottom:16px;gap:12px">
+    <input type="text" id="vcpSearch" placeholder="🔍 ค้นหา Ticker / ชื่อหุ้น / Sector..." oninput="updateVCP()" style="flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px 15px;border-radius:10px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <select id="vcpStateFilter" onchange="updateVCP()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:10px">
+        <option value="">ทุก State</option>
+        <option value="Pre-breakout">🟢 Pre-breakout</option>
+        <option value="Breakout">🟢 Breakout</option>
+        <option value="Extended">🟠 Extended</option>
+        <option value="Overextended">🔴 Overextended</option>
+        <option value="Damaged">🔴 Damaged</option>
+      </select>
+      <input type="number" id="vcpMinScore" value="0" min="0" max="100" step="5" oninput="updateVCP()"
+        placeholder="Min Score" title="Score ขั้นต่ำ (0 = ทั้งหมด)"
+        style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:10px;width:90px;font-family:'JetBrains Mono',monospace">
+      <select id="vcpLimit" onchange="updateVCP()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:10px">
+        <option value="10" selected>10 ตัวแรก</option>
+        <option value="999">ทั้งหมด</option>
+      </select>
+    </div>
+  </div>
+  <div style="overflow-x:auto">
+    <table id="vcpTable">
+      <thead>
+        <tr>
+          <th class="sortable" onclick="setSort('symbol')">Ticker</th>
+          <th class="sortable" onclick="setSort('composite_score')">Score</th>
+          <th class="sortable" onclick="setSort('price')">Price</th>
+          <th class="sortable" onclick="setSort('pivot_price')">Pivot 🏆</th>
+          <th>Stop Loss 🔴</th>
+          <th>Target 🎯</th>
+          <th class="sortable" onclick="setSort('execution_state')">State</th>
+          <th class="sortable" onclick="setSort('trend_score')">Trend</th>
+          <th class="sortable" onclick="setSort('rs_rank_estimate')" title="RS Percentile vs S&P500 (O'Neil method) — ≥80 = Market Leader">RS% 📈</th>
+          <th class="sortable" onclick="setSort('atr_value')" title="Average True Range — ความกว้าง daily range ปกติของหุ้น">ATR 📊</th>
+          <th class="sortable" onclick="setSort('distance_pct')" title="% ห่างจาก Pivot ยิ่งน้อยยิ่งดี — ≤2% = ใกล้มาก">Dist% 🎯</th>
+          <th title="จำนวน Contractions — Ideal: 2-4">Con</th>
+          <th>Quality</th>
+        </tr>
+      </thead>
+      <tbody id="vcpTbody"></tbody>
+    </table>
+  </div>
+  <div class="logic-box" style="margin-top:12px">
+    <strong>วิธีอ่าน:</strong>
+    <span style="color:var(--green)">Score ≥70</span> = Strong VCP Setup |
+    <span style="color:var(--gold)">Score 50-70</span> = Setup กำลังฟอร์มตัว |
+    <span style="color:var(--cyan)">RS Rank ≥80</span> = หุ้นนำตลาด |
+    <span style="color:var(--orange)">ATR (%)</span> = ความผันผวน (ควรน้อยกว่า 4-5% เพื่อความปลอดภัย)
+  </div>
+</div>
+      </div>
+
+      <div id="screener-pane-thaiswing" style="display:none">
+<!-- STEP 4c: THAI SWING SCREENER -->
+<div class="section-title" id="thaiSwingSection">⚡ สเต็ป 4c — Swing Trade ไทย (3–5 วัน)</div>
+<div class="card" id="thaiSwingCard">
+  <div id="thaiSwingContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Swing — กรุณากด Run Fresh Analysis หรือรัน screen_thai_swing.py ก่อน</div>
+</div>
+      </div>
+
+      <div id="screener-pane-canslim" style="display:none">
+<!-- STEP 4b: CANSLIM SCREENER (US + TH) -->
+<div class="section-title" id="canslimSection">🏆 สเต็ป 4b — CANSLIM Screener (William O'Neil Method) <button class="guide-btn" onclick="showLegend('canslim')">📖 คู่มือ</button></div>
+<div class="card" id="canslimCard">
+  <div id="canslimContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล CANSLIM — กรุณากด Run Fresh Analysis</div>
+</div>
+      </div>
+
+      <div id="screener-pane-breakout" style="display:none">
+<!-- STEP 5: BREAKOUT TRADE PLANNER -->
+<div class="section-title" id="breakoutSection">🎯 สเต็ป 5 — Breakout Trade Plan (ซื้อ/ขาย ราคาเท่าไหร่?) <button class="guide-btn" onclick="showLegend('breakout')">📖 คู่มือ</button></div>
+<div class="card" id="breakoutCard">
+  <div id="breakoutContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีแผนการซื้อขาย — กรุณากด Run Fresh Analysis (ต้องรัน VCP ก่อน)</div>
+</div>
+      </div>
+
+      <div id="screener-pane-dividends" style="display:none">
+<div class="section-title" id="thDividendsSection" style="font-size:1rem;margin-top:8px">💰 4d.4 — TH Dividend Screener (TV)</div>
+<div class="card" id="thDividendsCard">
+  <div id="thDividendsContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Dividend Screener</div>
+</div>
+<div class="section-title" id="usDividendsSection" style="font-size:1rem;margin-top:8px">💰 4e.4 — US Dividend Screener (TV)</div>
+<div class="card" id="usDividendsCard">
+  <div id="usDividendsContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Dividend Screener</div>
+</div>
+      </div>
+
+      <div id="screener-pane-watchlists" style="display:none">
+<div class="section-title" id="thWatchlistsSection" style="font-size:1rem;margin-top:8px">📋 4d.3 — TH Auto Watchlists: Growth / Value / Momentum / Mean-Reversion (TV)</div>
+<div class="card" id="thWatchlistsCard">
+  <div id="thWatchlistsContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Watchlists</div>
+</div>
+<div class="section-title" id="usWatchlistsSection" style="font-size:1rem;margin-top:8px">📋 4e.3 — US Auto Watchlists: Growth / Value / Momentum / Mean-Reversion (TV)</div>
+<div class="card" id="usWatchlistsCard">
+  <div id="usWatchlistsContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Watchlists</div>
+</div>
+      </div>
+
+      <div id="screener-pane-earnings" style="display:none">
+<!-- STEP 7: EARNINGS TRADE ANALYZER (US only) -->
+<div class="section-title" id="earnSection">📈 สเต็ป 7 — Earnings Trade Analyzer (Post-Earnings Momentum) <button class="guide-btn" onclick="showLegend('earnings')">📖 คู่มือ</button></div>
+<div class="card" id="earnCard">
+  <div id="earnContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Earnings — กรุณากด Run Fresh Analysis</div>
+</div>
+      </div>
+    </div>
+
+    <!-- RIGHT DETAIL PANE: STICKY CHART & VALUATION INSPECTOR -->
+    <aside class="inspector-panel" id="chartInspectorPanel">
+      <div class="inspector-header">
+        <div>
+          <div style="font-size:1.1rem;font-weight:800;color:var(--text)" id="inspectorTitle">เลือกหุ้นจากตารางด้านซ้าย</div>
+          <div style="font-size:.76rem;color:var(--muted)" id="inspectorSubtitle">คลิกแถวหุ้นเพื่อดูกราฟราคา + 5Y P/E Bands + Forward P/E</div>
+        </div>
+        <div id="inspectorActions" style="display:flex;gap:6px;align-items:center"></div>
+      </div>
+      <div id="inspectorChartContainer" class="inspector-chart-box">
+        <div style="padding:32px;text-align:center;color:var(--muted);font-size:.85rem">เลือกหุ้นจากตารางด้านซ้ายเพื่อแสดงกราฟ</div>
+      </div>
+      <div id="inspectorPlanGrid" class="inspector-plan-grid"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ═══════════════ VIEW 3: PORTFOLIO & WATCHLIST ═══════════════ -->
+<section id="view-portfolio" style="display:none">
+  <div id="favoritesSection" class="section-title" style="display:none; align-items: center; justify-content: space-between;">
+    <span style="display: flex; align-items: center; gap: 8px;">⭐ รายการหุ้นที่ติดตาม (Favorites & Watchlist)</span>
+    <span style="font-size:0.75rem; color:var(--muted); font-weight:normal;">ติดตามราคาและผลตอบแทนรายวันอย่างใกล้ชิด</span>
+  </div>
+  <div id="favoritesCard" class="card" style="display:none; margin-bottom:20px; border-left: 4px solid var(--gold);">
+    <div id="favoritesContent">
+      <!-- Dynamic list of starred stocks rendered here -->
+    </div>
+  </div>
+
+<!-- PAPER TRADE SIMULATOR -->
+<div class="section-title" id="paperSection">📝 Paper Portfolio — ทดสอบความอดทน (ไม่ใช้เงินจริง)
+  <button class="guide-btn" onclick="paperUpdateMarks(event)" title="ดึงราคาล่าสุดจาก yfinance + auto-close ถ้าชน stop/target">💲 ดึงราคาใหม่ (Live)</button>
+</div>
+<div class="card" id="paperCard" style="margin-bottom:32px">
+  <div id="paperStatsBar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+  <div id="paperFingerprintContent" style="margin:10px 0 16px;color:var(--muted);font-size:.85rem">กำลังโหลด Stock Fingerprint...</div>
+  <div id="paperOpenContent">⚠️ ยังไม่มี open positions</div>
+  <div id="paperClosedContent" style="margin-top:16px"></div>
+</div>
+
+<div id="tradeDecisionsDashboard" class="tab-panel" >
+  <div class="section-title signal-results-title">
+    <span>Trade Decisions</span>
+    <button class="guide-btn" type="button" onclick="loadTradeDecisions()">Refresh</button>
+  </div>
+
+  <div class="card signal-brief-card">
+    <div>
+      <div class="card-title" style="margin-bottom:8px">Open / Close Decision Log</div>
+      <div class="signal-brief-text">Every paper trade with source technique, entry plan, risk, target, timing, result, and exit reason.</div>
+      <div class="trade-data-note">This is paper-trade history. Current scanner signals and new-entry eligibility are shown in the Latest scan banner below.</div>
+    </div>
+    <div id="tradeDecisionAsOf" class="signal-asof">--</div>
+  </div>
+
+  <div class="signal-kpi-grid trade-decision-kpis">
+    <div class="metric signal-kpi"><b>Total Tickets</b><span id="tdTotal">--</span></div>
+    <div class="metric signal-kpi"><b>Open</b><span id="tdOpen">--</span></div>
+    <div class="metric signal-kpi"><b>Closed</b><span id="tdClosed">--</span></div>
+    <div class="metric signal-kpi"><b>Realized P/L</b><span id="tdRealized">--</span></div>
+    <div class="metric signal-kpi"><b>Unrealized P/L</b><span id="tdUnrealized">--</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="margin-bottom:10px">All Paper Decisions</div>
+    <div id="tradeDecisionContent" class="signal-panel-body">Loading trade decisions...</div>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════ VIEW 4: PERFORMANCE & HISTORY ═══════════════ -->
+<section id="view-performance" style="display:none">
+<div id="signalResultsDashboard" class="tab-panel" >
+  <div class="section-title signal-results-title">
+    <span>Signal Results & Calibration</span>
+    <button class="guide-btn" type="button" onclick="loadSignalResults()">Refresh</button>
+  </div>
+
+  <div class="card signal-brief-card">
+    <div>
+      <div class="card-title" style="margin-bottom:8px">Readiness Snapshot</div>
+      <div id="signalReadinessText" class="signal-brief-text">Loading signal outcome status...</div>
+    </div>
+    <div id="signalAsOf" class="signal-asof">--</div>
+  </div>
+
+  <div class="signal-kpi-grid">
+    <div class="metric signal-kpi"><b>Total Signals</b><span id="srSignals">--</span></div>
+    <div class="metric signal-kpi"><b>Open Paper</b><span id="srOpenPaper">--</span></div>
+    <div class="metric signal-kpi"><b>Closed Outcomes</b><span id="srClosed">--</span></div>
+    <div class="metric signal-kpi"><b>Expectancy</b><span id="srExpectancy">--</span></div>
+    <div class="metric signal-kpi"><b>Postmortems</b><span id="srPostmortems">--</span></div>
+  </div>
+
+  <div class="card decision-analytics-card" id="decisionAnalyticsPanel">
+    <div class="section-title analytics-section-title">
+      <span>Decision Quality Analytics</span>
+      <div class="horizon-switcher" style="display:inline-flex;gap:4px;margin-left:12px">
+        <button class="guide-btn horizon-btn active" id="btnHorizon5" data-horizon="5" type="button" onclick="switchDecisionHorizon('5')" style="background:var(--cyan);color:#000;font-weight:bold;padding:4px 10px;border-radius:6px">5D</button>
+        <button class="guide-btn horizon-btn" id="btnHorizon20" data-horizon="20" type="button" onclick="switchDecisionHorizon('20')" style="background:var(--bg3);color:var(--text);padding:4px 10px;border-radius:6px">20D (Swing)</button>
+        <button class="guide-btn horizon-btn" id="btnHorizon60" data-horizon="60" type="button" onclick="switchDecisionHorizon('60')" style="background:var(--bg3);color:var(--text);padding:4px 10px;border-radius:6px">60D (Trend)</button>
+      </div>
+      <span class="analytics-status" id="decisionAnalyticsStatus">Loading...</span>
+      <button class="guide-btn" type="button" onclick="loadDecisionAnalytics()">Refresh analytics</button>
+    </div>
+    <div id="decisionAnalyticsNotes" class="signal-note">กำลังอ่าน complete signal outcomes...</div>
+    <div class="analytics-kpi-grid">
+      <div class="metric signal-kpi"><b id="daExpectancyLabel">5D Expectancy</b><span id="daExpectancy">--</span></div>
+      <div class="metric signal-kpi"><b>Win Rate / 95% CI</b><span id="daWinRate">--</span></div>
+      <div class="metric signal-kpi"><b>Profit Factor</b><span id="daProfitFactor">--</span></div>
+      <div class="metric signal-kpi"><b>Max Drawdown</b><span id="daDrawdown">--</span></div>
+    </div>
+    <div class="analytics-grid-two">
+      <div>
+        <div class="analytics-subtitle">Score bucket performance</div>
+        <div class="analytics-bars" id="daScoreBars">--</div>
+      </div>
+      <div>
+        <div class="analytics-subtitle">Regime-conditioned expectancy</div>
+        <div class="analytics-bars" id="daRegimeBars">--</div>
+      </div>
+    </div>
+    <div class="analytics-grid-two analytics-detail-grid">
+      <div>
+        <div class="analytics-subtitle">Forward return by horizon</div>
+        <div class="analytics-table-wrap">
+          <table class="signal-table analytics-table">
+            <thead><tr><th>Days</th><th>N</th><th>Avg R</th><th>Avg return</th><th>Win rate</th></tr></thead>
+            <tbody id="daHorizonRows"><tr><td colspan="5">--</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="analytics-subtitle">MAE / MFE excursion</div>
+        <div id="daMaeMfe" class="analytics-excursion">--</div>
+        <div class="analytics-subtitle" style="margin-top:18px">Probability calibration</div>
+        <div id="daCalibration" class="analytics-calibration">--</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3 signal-results-grid">
+    <div class="card">
+      <div class="card-title">Outcome Maturity</div>
+      <div id="signalMaturityContent" class="signal-panel-body">--</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Improvement Queue</div>
+      <div id="signalRecommendations" class="signal-panel-body">--</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Data Coverage</div>
+      <div id="signalCoverageContent" class="signal-panel-body">--</div>
+    </div>
+  </div>
+
+  <div class="grid3 signal-results-grid">
+    <div class="card">
+      <div class="card-title">Freshness Monitor</div>
+      <div id="signalFreshnessContent" class="signal-panel-body">--</div>
+    </div>
+    <div class="card">
+      <div class="card-title">VCP Near Miss</div>
+      <div id="vcpNearMissContent" class="signal-panel-body">--</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Auto-paper Gate</div>
+      <div id="autoPaperGateContent" class="signal-panel-body">--</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Source Reliability</div>
+    <div style="overflow-x:auto">
+      <table class="signal-table signal-source-table">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Signals</th>
+            <th>Paper</th>
+            <th>Closed</th>
+            <th>Win Rate</th>
+            <th>Expectancy</th>
+            <th>Stage</th>
+            <th>Next Action</th>
+          </tr>
+        </thead>
+        <tbody id="signalSourceRows">
+          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Recent Thesis Candidates</div>
+    <div style="overflow-x:auto">
+      <table class="signal-table signal-thesis-table">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Source</th>
+            <th>Status</th>
+            <th>Score</th>
+            <th>Grade</th>
+            <th>Next Review</th>
+          </tr>
+        </thead>
+        <tbody id="signalThesisRows">
+          <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- STEP 6: DOWNTREND CONTEXT (US only) -->
+<div class="section-title" id="downtrendSection">⏱️ สเต็ป 6 — บริบท: Correction Duration ปกติกี่วัน? <button class="guide-btn" onclick="showLegend('downtrend')">📖 คู่มือ</button></div>
+<div class="card" id="downtrendCard" style="margin-bottom:32px">
+  <div id="downtrendContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล — กรุณากด Run Fresh Analysis</div>
+</div>
+</section>
+
+<!-- ═══════════════ VIEW 5: LAB & TOOLS ═══════════════ -->
+<section id="view-lab" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+    <div class="screener-subtabs" id="labSubtabs" style="margin-bottom:0">
+      <button class="subtab-pill active" data-labtab="edge" type="button" onclick="setLabSubtab('edge')">🧪 Edge Lab</button>
+      <button class="subtab-pill" data-labtab="arena" type="button" onclick="setLabSubtab('arena')">⚔️ AI Battle Arena</button>
+      <button class="subtab-pill" data-labtab="guide" type="button" onclick="setLabSubtab('guide')">📖 คู่มือ &amp; Glossary</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn-compact" id="patternScreenerBtn" type="button" onclick="openPatternScreener()">📊 Pattern Screener</button>
+      <button class="btn-compact" id="exportBtn" type="button" onclick="exportToHTML()">📥 Export HTML</button>
+    </div>
+  </div>
+
+<div id="edgeLabDashboard" class="tab-panel" >
+  <div class="section-title signal-results-title">
+    <span>Edge Lab</span>
+    <button class="guide-btn" type="button" onclick="loadEdgeLab()">Refresh</button>
+  </div>
+
+  <div class="card signal-brief-card edge-brief-card">
+    <div>
+      <div class="card-title" style="margin-bottom:8px">Strategy Calibration & Rule Tuning</div>
+      <div id="edgeReadinessText" class="signal-brief-text">Loading edge diagnostics...</div>
+    </div>
+    <div id="edgeAsOf" class="signal-asof">--</div>
+  </div>
+
+  <div class="signal-kpi-grid edge-kpi-grid">
+    <div class="metric signal-kpi"><b>Sources With Paper</b><span id="edgeSourcesWithPaper">--</span></div>
+    <div class="metric signal-kpi"><b>Open Risk</b><span id="edgeOpenRisk">--</span></div>
+    <div class="metric signal-kpi"><b>Closed Sample</b><span id="edgeClosedSample">--</span></div>
+    <div class="metric signal-kpi"><b>Best Source</b><span id="edgeBestSource">--</span></div>
+    <div class="metric signal-kpi"><b>Top VCP Score</b><span id="edgeVcpTop">--</span></div>
+    <div class="metric signal-kpi"><b>Gate Progress</b><span id="edgeGateProgress">--</span></div>
+  </div>
+
+  <div class="grid3 edge-grid">
+    <div class="card">
+      <div class="card-title">VCP Gate Lab</div>
+      <div id="edgeVcpGateContent" class="signal-panel-body">--</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Risk Budget</div>
+      <div id="edgeRiskBudgetContent" class="signal-panel-body">--</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Next Rule Tests</div>
+      <div id="edgeRuleTestsContent" class="signal-panel-body">--</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Source Calibration</div>
+    <div style="overflow-x:auto">
+      <table class="signal-table edge-table edge-source-table">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Signals</th>
+            <th>Paper</th>
+            <th>Closed</th>
+            <th>Win Rate</th>
+            <th>Expectancy</th>
+            <th>Confidence</th>
+            <th>Suggested Action</th>
+          </tr>
+        </thead>
+        <tbody id="edgeSourceRows">
+          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Score Bucket Calibration</div>
+    <div style="overflow-x:auto">
+      <table class="signal-table edge-table edge-bucket-table">
+        <thead>
+          <tr>
+            <th>Score Band</th>
+            <th>Total</th>
+            <th>Open</th>
+            <th>Closed</th>
+            <th>Avg Score</th>
+            <th>Win Rate</th>
+            <th>Expectancy</th>
+            <th>Read</th>
+          </tr>
+        </thead>
+        <tbody id="edgeScoreBucketRows">
+          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="aiBattleArenaDashboard" style="display:none;margin-top:8px">
+  <!-- Arena Header Banner -->
+  <div class="card" style="margin-bottom:20px;background:linear-gradient(135deg,rgba(0,212,255,0.08) 0%,rgba(156,39,176,0.08) 100%);border:1px solid rgba(0,212,255,0.3)">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+      <div>
+        <h2 style="margin:0 0 6px 0;display:flex;align-items:center;gap:10px;font-size:1.4rem">
+          <span>⚔️ The Great Alpha Arena</span>
+          <span style="font-size:.8rem;padding:3px 10px;border-radius:20px;background:rgba(0,230,118,0.15);color:var(--green);border:1px solid rgba(0,230,118,0.3)">LIVE TOURNAMENT</span>
+        </h2>
+        <div style="font-size:.85rem;color:var(--muted)">
+          การประชันผลงานแบบ Head-to-Head: <strong>🤖 Quant Champion (คุณ)</strong> ปะทะ <strong>🧠 Jules AI Fund (ผม + Jules)</strong> • ทุนตั้งต้นฝั่งละ <span id="arenaTournamentSub">฿30,000</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div id="arenaLeaderBanner" style="padding:8px 16px;border-radius:10px;background:var(--bg3);border:1px solid var(--border);font-weight:bold;font-size:.9rem">
+          🏁 สถานะ: กำลังโหลดข้อมูล...
+        </div>
+        <button class="btn-secondary" onclick="loadArenaDashboard()" style="padding:8px 14px;border-radius:8px;cursor:pointer">🔄 รีเฟรชสนามแข่ง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Head-to-Head Arena Dual Cards -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:20px;margin-bottom:24px">
+    <!-- Left Card: Quant Systematic Champion -->
+    <div class="card" style="border-top:4px solid var(--cyan)">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+        <div>
+          <div style="font-size:.75rem;color:var(--cyan);font-weight:700;text-transform:uppercase;letter-spacing:.5px">The Defending Champion</div>
+          <h3 style="margin:4px 0 2px 0;font-size:1.15rem">🤖 Quant Systematic Fund</h3>
+          <div style="font-size:.78rem;color:var(--muted)">Manager: คุณ + Systematic Rules Engine</div>
+        </div>
+        <div style="text-align:right">
+          <span id="quantBadge" style="font-size:.75rem;padding:3px 8px;border-radius:6px;background:rgba(0,212,255,0.12);color:var(--cyan);border:1px solid rgba(0,212,255,0.3);font-weight:600">Pure Quant</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
+        <div class="metric"><b>พอร์ต (Equity)</b><br><span id="qEquity" style="font-size:1.05rem;font-weight:700">฿30,000.00</span></div>
+        <div class="metric"><b>เงินสด (Cash)</b><br><span id="qCash" style="font-size:1.05rem;font-weight:700">฿30,000.00</span></div>
+        <div class="metric"><b>ผลตอบแทนรวม</b><br><span id="qReturn" style="font-size:1.05rem;font-weight:700">0.00%</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
+        <div class="metric"><b>กำไรสุทธิ (Net PnL)</b><br><span id="qNetPnl" style="font-size:.95rem">฿0.00</span></div>
+        <div class="metric"><b>Win Rate</b><br><span id="qWinRate" style="font-size:.95rem">0.0%</span></div>
+        <div class="metric"><b>Profit Factor</b><br><span id="qPf" style="font-size:.95rem">0.00</span></div>
+      </div>
+
+      <div style="font-size:.85rem;font-weight:700;margin-bottom:8px;color:var(--text);display:flex;justify-content:space-between">
+        <span>📌 หุ้นที่ถืออยู่ (Active Holdings)</span>
+        <span id="qHoldingsCount" style="font-size:.75rem;color:var(--muted)">0/4 ตัว</span>
+      </div>
+      <div style="overflow-x:auto;margin-bottom:16px">
+        <table class="signal-table" style="font-size:.8rem">
+          <thead>
+            <tr><th>Symbol</th><th>หุ้น</th><th>ทุน</th><th>ราคาล่าสุด</th><th>กำไร/ขาดทุน</th></tr>
+          </thead>
+          <tbody id="quantOpenRows">
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">ยังไม่มีสถานะถือครอง</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="font-size:.85rem;font-weight:700;margin-bottom:8px;color:var(--text)">
+        📜 ประวัติการเทรดล่าสุด (Closed Trades)
+      </div>
+      <div style="overflow-x:auto">
+        <table class="signal-table" style="font-size:.8rem">
+          <thead>
+            <tr><th>Symbol</th><th>เข้า</th><th>ออก</th><th>ผลลัพธ์</th><th>เหตุผลการปิด</th></tr>
+          </thead>
+          <tbody id="quantClosedRows">
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">ยังไม่มีประวัติเทรดในรอบนี้</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right Card: Jules AI Autonomous Fund -->
+    <div class="card" style="border-top:4px solid var(--purple)">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+        <div>
+          <div style="font-size:.75rem;color:var(--purple);font-weight:700;text-transform:uppercase;letter-spacing:.5px">The AI Challenger</div>
+          <h3 style="margin:4px 0 2px 0;font-size:1.15rem">🧠 Jules AI Autonomous Fund</h3>
+          <div style="font-size:.78rem;color:var(--muted)">Manager: Jules AI + Antigravity (AI Coach)</div>
+        </div>
+        <div style="text-align:right">
+          <span id="julesBadge" style="font-size:.75rem;padding:3px 8px;border-radius:6px;background:rgba(156,39,176,0.15);color:var(--purple);border:1px solid rgba(156,39,176,0.3);font-weight:600">Cognitive AI</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
+        <div class="metric"><b>พอร์ต (Equity)</b><br><span id="jEquity" style="font-size:1.05rem;font-weight:700">฿30,000.00</span></div>
+        <div class="metric"><b>เงินสด (Cash)</b><br><span id="jCash" style="font-size:1.05rem;font-weight:700">฿30,000.00</span></div>
+        <div class="metric"><b>ผลตอบแทนรวม</b><br><span id="jReturn" style="font-size:1.05rem;font-weight:700">0.00%</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
+        <div class="metric"><b>กำไรสุทธิ (Net PnL)</b><br><span id="jNetPnl" style="font-size:.95rem">฿0.00</span></div>
+        <div class="metric"><b>Win Rate</b><br><span id="jWinRate" style="font-size:.95rem">0.0%</span></div>
+        <div class="metric"><b>Profit Factor</b><br><span id="jPf" style="font-size:.95rem">0.00</span></div>
+      </div>
+
+      <!-- Jules Trader DNA & Self-Evolution Status -->
+      <div style="background:rgba(156,39,176,0.08);border:1px solid rgba(156,39,176,0.25);border-radius:8px;padding:10px 12px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-size:.8rem;font-weight:700;color:var(--purple)">🧬 Autonomous Trader DNA</span>
+          <span id="jDnaGen" style="font-size:.72rem;background:var(--purple);color:#fff;padding:2px 7px;border-radius:4px;font-weight:600">Gen 1</span>
+        </div>
+        <div style="font-size:.74rem;color:var(--muted);margin-bottom:4px">Active Evolved Rules & Behavioral Filters:</div>
+        <ul id="jDnaRules" style="margin:0;padding-left:18px;font-size:.74rem;color:var(--text);line-height:1.5">
+          <li>กำลังโหลดกฎที่ได้เรียนรู้...</li>
+        </ul>
+      </div>
+
+      <div style="font-size:.85rem;font-weight:700;margin-bottom:8px;color:var(--text);display:flex;justify-content:space-between">
+        <span>📌 หุ้นที่ถืออยู่ (Active Holdings)</span>
+        <span id="jHoldingsCount" style="font-size:.75rem;color:var(--muted)">0/4 ตัว</span>
+      </div>
+      <div style="overflow-x:auto;margin-bottom:16px">
+        <table class="signal-table" style="font-size:.8rem">
+          <thead>
+            <tr><th>Symbol</th><th>หุ้น</th><th>ทุน</th><th>ราคาล่าสุด</th><th>กำไร/ขาดทุน</th></tr>
+          </thead>
+          <tbody id="julesOpenRows">
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">ยังไม่มีสถานะถือครอง</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="font-size:.85rem;font-weight:700;margin-bottom:8px;color:var(--text)">
+        📜 ประวัติการเทรดล่าสุด (Closed Trades)
+      </div>
+      <div style="overflow-x:auto">
+        <table class="signal-table" style="font-size:.8rem">
+          <thead>
+            <tr><th>Symbol</th><th>เข้า</th><th>ออก</th><th>ผลลัพธ์</th><th>เหตุผลการปิด</th></tr>
+          </thead>
+          <tbody id="julesClosedRows">
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">ยังไม่มีประวัติเทรดในรอบนี้</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fair Play Rules of Engagement -->
+  <div class="card" style="background:var(--bg2);border:1px solid var(--border)">
+    <div style="font-size:.88rem;font-weight:700;color:var(--gold);margin-bottom:8px">
+      🤝 กติกาการแข่งขันที่เป็นธรรม (Fair Play Tournament Rules)
+    </div>
+    <div id="arenaRulesText" style="font-size:.8rem;color:var(--muted);line-height:1.6">
+      • <strong>ทุนเริ่มต้นเท่ากัน:</strong> กองทุนละ ฿30,000.00 (รวมมูลค่าพอร์ตทดสอบ ฿60,000)<br>
+      • <strong>คิดต้นทุนจริง:</strong> หักค่าคอมมิชชั่น InnovestX 0.21692% ทั้งขาซื้อและขาขาย และบังคับซื้อขายเป็น SET Board Lot 100 หุ้น<br>
+      • <strong>คุมความเสี่ยงสูงสุด:</strong> จำกัดการถือสถานะพร้อมกันไม่เกิน 4 ตัวต่อกองทุน เพื่อป้องกันการทุ่มเงินซื้อตัวเดียว<br>
+      • <strong>ความโปร่งใส 100%:</strong> ไม่มีใครแก้ไขตัวเลขในฐานข้อมูลได้ ทุกคำสั่งมี Timestamp, Decision Trace และบันทึกลง Git แบบเปิดเผย
+    </div>
+  </div>
+</div>
+
+  <div id="labGuidePane" style="display:none">
   <div class="guide-card">
     <div class="guide-header">
       <h3 class="guide-title">
@@ -298,707 +1082,14 @@
     </div>
   </div>
 
-  <!-- FAVORITES SECTION (รายการหุ้นที่ติดตาม) -->
-  <div id="favoritesSection" class="section-title" style="display:none; align-items: center; justify-content: space-between;">
-    <span style="display: flex; align-items: center; gap: 8px;">⭐ รายการหุ้นที่ติดตาม (Favorites & Watchlist)</span>
-    <span style="font-size:0.75rem; color:var(--muted); font-weight:normal;">ติดตามราคาและผลตอบแทนรายวันอย่างใกล้ชิด</span>
   </div>
-  <div id="favoritesCard" class="card" style="display:none; margin-bottom:20px; border-left: 4px solid var(--gold);">
-    <div id="favoritesContent">
-      <!-- Dynamic list of starred stocks rendered here -->
-    </div>
-  </div>
-
-  <!-- STEP 1: MARKET BREADTH ANALYSIS -->
-<div class="section-title">📊 สเต็ป 1 — สุขภาพตลาด (Market Breadth + Uptrend Ratio) <button class="guide-btn" onclick="showLegend('breadth')">📖 คู่มือ</button></div>
-<div class="grid3">
-  <div class="card">
-    <div class="card-title">Market Breadth Score</div>
-    <div class="score-hero" id="mbScore">—</div>
-    <div class="score-badge" id="mbBadge">—</div>
-    <div class="progress-container"><div class="progress-bar" id="mbBar"></div></div>
-    <div id="mbExposure" style="font-weight:700;color:var(--gold);font-size:.9rem">—</div>
-  </div>
-  <div class="card" id="uptrendCard">
-    <div class="card-title">Uptrend Ratio Score <button class="guide-btn" onclick="showLegend('uptrend')">📖</button>
-      <small id="uptrendUsNote" style="display:none;font-size:.6rem;color:var(--orange);margin-left:6px">⚠️ US data only — hidden on TH</small>
-    </div>
-    <div id="uptrendScore" class="score-hero" style="color:var(--purple)">—</div>
-    <div id="uptrendZone" class="score-badge">—</div>
-    <div class="progress-container"><div class="progress-bar" id="uptrendBar"></div></div>
-    <div id="uptrendGuidance" style="font-weight:700;color:var(--gold);font-size:.85rem">—</div>
-    <div id="uptrendWarnings" style="margin-top:8px"></div>
-  </div>
-  <div class="card" id="thBreadthProxyCard" style="display:none">
-    <div class="card-title">SET Breadth (TH) <button class="guide-btn" onclick="showLegend('breadth')">📖</button></div>
-    <div id="thBreadthProxyScore" class="score-hero" style="color:var(--cyan)">—</div>
-    <div id="thBreadthProxyZone" class="score-badge">—</div>
-    <div class="progress-container"><div class="progress-bar" id="thBreadthProxyBar"></div></div>
-    <div id="thBreadthProxyGuidance" style="font-weight:700;color:var(--gold);font-size:.85rem">ใช้แทน US Uptrend บนตลาดไทย</div>
-  </div>
-  <div class="card" style="grid-column: span 1">
-    <div class="card-title">Breadth Components (6)</div>
-    <div id="mbComponents" style="display:grid;grid-template-columns:1fr;gap:8px"></div>
-  </div>
-</div>
-
-<!-- STEP 2: IBD DISTRIBUTION DAY MONITOR -->
-<div class="section-title" id="ibdSection">📉 สเต็ป 2 — Distribution Day Monitor (IBD Method) <button class="guide-btn" onclick="showLegend('ibd')">📖 คู่มือ</button></div>
-<div class="card" id="ibdCard" style="margin-bottom:32px">
-  <div id="ibdContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล IBD — กรุณากด Run Fresh Analysis</div>
-</div>
-
-<!-- STEP 3: EXPOSURE COACH -->
-<div class="section-title">🛡️ สเต็ป 3 — กลยุทธ์การลงเงิน (Exposure Coach) <button class="guide-btn" onclick="showLegend('exposure')">📖 คู่มือ</button></div>
-<div class="card" style="margin-bottom:32px">
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:10px 0">
-    <div><div id="expRec" style="font-size:1.3rem;font-weight:800">—</div><div style="font-size:.65rem;color:var(--muted)">RECOMMENDATION</div></div>
-    <div><div id="expCeiling" style="font-size:1.3rem;color:var(--cyan)">—</div><div style="font-size:.65rem;color:var(--muted)">MAX EXPOSURE</div></div>
-    <div><div id="expBias" style="font-size:1.3rem">—</div><div style="font-size:.65rem;color:var(--muted)">MARKET BIAS</div></div>
-    <div><div id="expConf" style="font-size:1.3rem">—</div><div style="font-size:.65rem;color:var(--muted)">CONFIDENCE</div></div>
-  </div>
-  <div class="logic-box" id="expRationale" style="margin-top:16px"></div>
-</div>
-
-<!-- MARKET CAPE VALUATION TREND (S&P 500 SHILLER CAPE) -->
-<div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-  <span>🏛️ Macro Valuation — S&P 500 Shiller CAPE (PE10) Trend</span>
-  <select id="capeMonthsSelect" onchange="loadMarketCapeTrend()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:4px 10px;border-radius:8px;font-size:.78rem">
-    <option value="60">5 ปี (5Y)</option>
-    <option value="120" selected>10 ปี (10Y)</option>
-    <option value="240">20 ปี (20Y)</option>
-    <option value="600">50 ปี (50Y)</option>
-  </select>
-</div>
-<div class="card" style="margin-bottom:32px">
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:6px 0">
-    <div><div id="capeCurrent" style="font-size:1.25rem;font-weight:800">—</div><div style="font-size:.65rem;color:var(--muted)">SHILLER CAPE</div></div>
-    <div><div id="capeZone" style="font-size:1.1rem;font-weight:700">—</div><div style="font-size:.65rem;color:var(--muted)">VALUATION ZONE</div></div>
-    <div><div id="capeMean" style="font-size:1.1rem;color:var(--cyan)">—</div><div style="font-size:.65rem;color:var(--muted)">HIST. MEAN / MEDIAN</div></div>
-    <div><div id="capePercentile" style="font-size:1.1rem;color:var(--gold)">—</div><div style="font-size:.65rem;color:var(--muted)">HIST. PERCENTILE</div></div>
-  </div>
-  <div id="capeGuidance" style="font-size:.8rem;color:var(--muted);text-align:center;margin-top:6px">กำลังโหลดข้อมูล Shiller CAPE...</div>
-  <div id="capeTrendChart" style="height:260px;width:100%;margin-top:12px"></div>
-</div>
-
-<!-- DUAL-CHECK SHORTLIST (primary recommendation) -->
-<div class="section-title" id="dualCheckSection">✅ Dual-Check Shortlist — Regime + Setup + Stage2 + RS + Earnings + Confluence + Day Bias
-  <button class="guide-btn" onclick="showLegend('vcp')">📖 คู่มือ</button>
-</div>
-<div class="card" style="margin-bottom:24px">
-  <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-    <div style="color:var(--muted);font-size:.8rem;line-height:1.4;max-width:760px">
-      กรอง VCP + Thai Swing: <b>NEW_ENTRY_ALLOWED</b>, Pre-breakout/Breakout, Stage&nbsp;2, pivot -2%…+3%, RS ≥ 80,
-      confluence net ≥ 1, day bias (overnight C→C win&gt;55% / intraday O→C win&gt;50%), overnight earnings &gt; 7 วัน
-      (TH overnight ต้อง verified earnings)
-    </div>
-    <select id="dualCheckHoldStyle" onchange="loadRankedCandidates()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px">
-      <option value="overnight">Overnight / Swing</option>
-      <option value="intraday">Intraday (ATC)</option>
-    </select>
-  </div>
-  <div id="dualCheckSummary" style="color:var(--muted);font-size:.85rem;margin-bottom:10px"></div>
-  <div style="overflow-x:auto">
-    <table style="width:100%;font-size:.85rem" id="dualCheckTable">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Symbol</th>
-          <th>Src</th>
-          <th>Score</th>
-          <th>State</th>
-          <th>RS%</th>
-          <th>Pivot%</th>
-          <th>Conf</th>
-          <th>Bias</th>
-          <th>Earnings</th>
-          <th>Gates</th>
-        </tr>
-      </thead>
-      <tbody id="dualCheckBody">
-        <tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">กำลังโหลด Dual-Check…</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <details id="dualCheckRejectedWrap" style="margin-top:12px">
-    <summary style="cursor:pointer;color:var(--muted);font-size:.85rem">Near-miss / rejected</summary>
-    <div id="dualCheckRejected" style="margin-top:8px;font-size:.8rem;color:var(--muted)"></div>
-  </details>
-</div>
-
-<!-- STEP 4: VCP SCREENER -->
-<div class="section-title">🔍 สเต็ป 4 — สแกนหุ้น VCP (Mark Minervini Method)
-  <button class="guide-btn" onclick="showLegend('vcp')">📖 คู่มือ</button>
-  <button class="guide-btn" style="background:var(--purple)22;color:var(--purple);border-color:var(--purple)55" onclick="showLegend('tools')">🛠️ เครื่องมือ</button>
-</div>
-<div class="card" style="margin-bottom:24px">
-  <div class="card-title">Screening Funnel</div>
-  <div class="funnel" id="funnel"></div>
-</div>
-<div class="card">
-  <div class="card-title">ผลสแกนหุ้น</div>
-  <div style="display:flex;justify-content:space-between;margin-bottom:16px;gap:12px">
-    <input type="text" id="vcpSearch" placeholder="🔍 ค้นหา Ticker / ชื่อหุ้น / Sector..." oninput="updateVCP()" style="flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px 15px;border-radius:10px">
-    <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <select id="vcpStateFilter" onchange="updateVCP()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:10px">
-        <option value="">ทุก State</option>
-        <option value="Pre-breakout">🟢 Pre-breakout</option>
-        <option value="Breakout">🟢 Breakout</option>
-        <option value="Extended">🟠 Extended</option>
-        <option value="Overextended">🔴 Overextended</option>
-        <option value="Damaged">🔴 Damaged</option>
-      </select>
-      <input type="number" id="vcpMinScore" value="0" min="0" max="100" step="5" oninput="updateVCP()"
-        placeholder="Min Score" title="Score ขั้นต่ำ (0 = ทั้งหมด)"
-        style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:10px;width:90px;font-family:'JetBrains Mono',monospace">
-      <select id="vcpLimit" onchange="updateVCP()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:10px">
-        <option value="10" selected>10 ตัวแรก</option>
-        <option value="999">ทั้งหมด</option>
-      </select>
-    </div>
-  </div>
-  <div style="overflow-x:auto">
-    <table id="vcpTable">
-      <thead>
-        <tr>
-          <th class="sortable" onclick="setSort('symbol')">Ticker</th>
-          <th class="sortable" onclick="setSort('composite_score')">Score</th>
-          <th class="sortable" onclick="setSort('price')">Price</th>
-          <th class="sortable" onclick="setSort('pivot_price')">Pivot 🏆</th>
-          <th>Stop Loss 🔴</th>
-          <th>Target 🎯</th>
-          <th class="sortable" onclick="setSort('execution_state')">State</th>
-          <th class="sortable" onclick="setSort('trend_score')">Trend</th>
-          <th class="sortable" onclick="setSort('rs_rank_estimate')" title="RS Percentile vs S&P500 (O'Neil method) — ≥80 = Market Leader">RS% 📈</th>
-          <th class="sortable" onclick="setSort('atr_value')" title="Average True Range — ความกว้าง daily range ปกติของหุ้น">ATR 📊</th>
-          <th class="sortable" onclick="setSort('distance_pct')" title="% ห่างจาก Pivot ยิ่งน้อยยิ่งดี — ≤2% = ใกล้มาก">Dist% 🎯</th>
-          <th title="จำนวน Contractions — Ideal: 2-4">Con</th>
-          <th>Quality</th>
-        </tr>
-      </thead>
-      <tbody id="vcpTbody"></tbody>
-    </table>
-  </div>
-  <div class="logic-box" style="margin-top:12px">
-    <strong>วิธีอ่าน:</strong>
-    <span style="color:var(--green)">Score ≥70</span> = Strong VCP Setup |
-    <span style="color:var(--gold)">Score 50-70</span> = Setup กำลังฟอร์มตัว |
-    <span style="color:var(--cyan)">RS Rank ≥80</span> = หุ้นนำตลาด |
-    <span style="color:var(--orange)">ATR (%)</span> = ความผันผวน (ควรน้อยกว่า 4-5% เพื่อความปลอดภัย)
-  </div>
-</div>
-
-<!-- STEP 4b: CANSLIM SCREENER (US + TH) -->
-<div class="section-title" id="canslimSection">🏆 สเต็ป 4b — CANSLIM Screener (William O'Neil Method) <button class="guide-btn" onclick="showLegend('canslim')">📖 คู่มือ</button></div>
-<div class="card" id="canslimCard">
-  <div id="canslimContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล CANSLIM — กรุณากด Run Fresh Analysis</div>
-</div>
-
-<!-- STEP 4c: THAI SWING SCREENER -->
-<div class="section-title" id="thaiSwingSection">⚡ สเต็ป 4c — Swing Trade ไทย (3–5 วัน)</div>
-<div class="card" id="thaiSwingCard">
-  <div id="thaiSwingContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Swing — กรุณากด Run Fresh Analysis หรือรัน screen_thai_swing.py ก่อน</div>
-</div>
-
-<!-- US-ONLY: TradingView-powered US market suite -->
-<div class="section-title" id="usSuiteSection">🇺🇸 ตลาดสหรัฐ — TradingView Suite (TV-powered, ไม่ต้องใช้ API key)</div>
-
-<div class="section-title" id="usBreadthSection" style="font-size:1rem;margin-top:8px">📊 4e.1 — US Market Breadth (TV)</div>
-<div class="card" id="usBreadthCard">
-  <div id="usBreadthContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล US Breadth — กรุณากด Run Fresh Analysis</div>
-</div>
-
-<div class="section-title" id="usSectorSection" style="font-size:1rem;margin-top:8px">🔥 4e.2 — US Sector Heatmap (TV)</div>
-<div class="card" id="usSectorCard">
-  <div id="usSectorContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Sector Heatmap</div>
-</div>
-
-<div class="section-title" id="usWatchlistsSection" style="font-size:1rem;margin-top:8px">📋 4e.3 — US Auto Watchlists: Growth / Value / Momentum / Mean-Reversion (TV)</div>
-<div class="card" id="usWatchlistsCard">
-  <div id="usWatchlistsContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Watchlists</div>
-</div>
-
-<div class="section-title" id="usDividendsSection" style="font-size:1rem;margin-top:8px">💰 4e.4 — US Dividend Screener (TV)</div>
-<div class="card" id="usDividendsCard">
-  <div id="usDividendsContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Dividend Screener</div>
-</div>
-
-<!-- TH-ONLY: TradingView-powered Thai market suite -->
-<div class="section-title" id="thaiSuiteSection">🇹🇭 ตลาดไทย — TradingView Suite (TV-powered, ไม่ต้องใช้ API key)</div>
-
-<div class="section-title" id="thBreadthSection" style="font-size:1rem;margin-top:8px">📊 4d.1 — TH Market Breadth (TV)</div>
-<div class="card" id="thBreadthCard">
-  <div id="thBreadthContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล TH Breadth — กรุณากด Run Fresh Analysis</div>
-</div>
-
-<div class="section-title" id="thSectorSection" style="font-size:1rem;margin-top:8px">🔥 4d.2 — TH Sector Heatmap (TV)</div>
-<div class="card" id="thSectorCard">
-  <div id="thSectorContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Sector Heatmap</div>
-</div>
-
-<div class="section-title" id="thWatchlistsSection" style="font-size:1rem;margin-top:8px">📋 4d.3 — TH Auto Watchlists: Growth / Value / Momentum / Mean-Reversion (TV)</div>
-<div class="card" id="thWatchlistsCard">
-  <div id="thWatchlistsContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Watchlists</div>
-</div>
-
-<div class="section-title" id="thDividendsSection" style="font-size:1rem;margin-top:8px">💰 4d.4 — TH Dividend Screener (TV)</div>
-<div class="card" id="thDividendsCard">
-  <div id="thDividendsContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Dividend Screener</div>
-</div>
-
-<!-- PAPER TRADE SIMULATOR -->
-<div class="section-title" id="paperSection">📝 Paper Portfolio — ทดสอบความอดทน (ไม่ใช้เงินจริง)
-  <button class="guide-btn" onclick="paperUpdateMarks(event)" title="ดึงราคาล่าสุดจาก yfinance + auto-close ถ้าชน stop/target">💲 ดึงราคาใหม่ (Live)</button>
-</div>
-<div class="card" id="paperCard" style="margin-bottom:32px">
-  <div id="paperStatsBar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
-  <div id="paperFingerprintContent" style="margin:10px 0 16px;color:var(--muted);font-size:.85rem">กำลังโหลด Stock Fingerprint...</div>
-  <div id="paperOpenContent">⚠️ ยังไม่มี open positions</div>
-  <div id="paperClosedContent" style="margin-top:16px"></div>
-</div>
-
-<!-- STEP 5: BREAKOUT TRADE PLANNER -->
-<div class="section-title" id="breakoutSection">🎯 สเต็ป 5 — Breakout Trade Plan (ซื้อ/ขาย ราคาเท่าไหร่?) <button class="guide-btn" onclick="showLegend('breakout')">📖 คู่มือ</button></div>
-<div class="card" id="breakoutCard">
-  <div id="breakoutContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีแผนการซื้อขาย — กรุณากด Run Fresh Analysis (ต้องรัน VCP ก่อน)</div>
-</div>
-
-<!-- STEP 6: DOWNTREND CONTEXT (US only) -->
-<div class="section-title" id="downtrendSection">⏱️ สเต็ป 6 — บริบท: Correction Duration ปกติกี่วัน? <button class="guide-btn" onclick="showLegend('downtrend')">📖 คู่มือ</button></div>
-<div class="card" id="downtrendCard" style="margin-bottom:32px">
-  <div id="downtrendContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล — กรุณากด Run Fresh Analysis</div>
-</div>
-
-<!-- STEP 7: EARNINGS TRADE ANALYZER (US only) -->
-<div class="section-title" id="earnSection">📈 สเต็ป 7 — Earnings Trade Analyzer (Post-Earnings Momentum) <button class="guide-btn" onclick="showLegend('earnings')">📖 คู่มือ</button></div>
-<div class="card" id="earnCard">
-  <div id="earnContent" style="color:var(--muted);font-size:.85rem">⚠️ ยังไม่มีข้อมูล Earnings — กรุณากด Run Fresh Analysis</div>
-</div>
-
-</div> <!-- mainDashboard end -->
-
-<div id="tradeDecisionsDashboard" class="tab-panel" style="display:none">
-  <div class="section-title signal-results-title">
-    <span>Trade Decisions</span>
-    <button class="guide-btn" type="button" onclick="loadTradeDecisions()">Refresh</button>
-  </div>
-
-  <div class="card signal-brief-card">
-    <div>
-      <div class="card-title" style="margin-bottom:8px">Open / Close Decision Log</div>
-      <div class="signal-brief-text">Every paper trade with source technique, entry plan, risk, target, timing, result, and exit reason.</div>
-      <div class="trade-data-note">This is paper-trade history. Current scanner signals and new-entry eligibility are shown in the Latest scan banner below.</div>
-    </div>
-    <div id="tradeDecisionAsOf" class="signal-asof">--</div>
-  </div>
-
-  <div class="signal-kpi-grid trade-decision-kpis">
-    <div class="metric signal-kpi"><b>Total Tickets</b><span id="tdTotal">--</span></div>
-    <div class="metric signal-kpi"><b>Open</b><span id="tdOpen">--</span></div>
-    <div class="metric signal-kpi"><b>Closed</b><span id="tdClosed">--</span></div>
-    <div class="metric signal-kpi"><b>Realized P/L</b><span id="tdRealized">--</span></div>
-    <div class="metric signal-kpi"><b>Unrealized P/L</b><span id="tdUnrealized">--</span></div>
-  </div>
-
-  <div class="card">
-    <div class="card-title" style="margin-bottom:10px">All Paper Decisions</div>
-    <div id="tradeDecisionContent" class="signal-panel-body">Loading trade decisions...</div>
-  </div>
-</div>
-
-<div id="edgeLabDashboard" class="tab-panel" style="display:none">
-  <div class="section-title signal-results-title">
-    <span>Edge Lab</span>
-    <button class="guide-btn" type="button" onclick="loadEdgeLab()">Refresh</button>
-  </div>
-
-  <div class="card signal-brief-card edge-brief-card">
-    <div>
-      <div class="card-title" style="margin-bottom:8px">Strategy Calibration & Rule Tuning</div>
-      <div id="edgeReadinessText" class="signal-brief-text">Loading edge diagnostics...</div>
-    </div>
-    <div id="edgeAsOf" class="signal-asof">--</div>
-  </div>
-
-  <div class="signal-kpi-grid edge-kpi-grid">
-    <div class="metric signal-kpi"><b>Sources With Paper</b><span id="edgeSourcesWithPaper">--</span></div>
-    <div class="metric signal-kpi"><b>Open Risk</b><span id="edgeOpenRisk">--</span></div>
-    <div class="metric signal-kpi"><b>Closed Sample</b><span id="edgeClosedSample">--</span></div>
-    <div class="metric signal-kpi"><b>Best Source</b><span id="edgeBestSource">--</span></div>
-    <div class="metric signal-kpi"><b>Top VCP Score</b><span id="edgeVcpTop">--</span></div>
-    <div class="metric signal-kpi"><b>Gate Progress</b><span id="edgeGateProgress">--</span></div>
-  </div>
-
-  <div class="grid3 edge-grid">
-    <div class="card">
-      <div class="card-title">VCP Gate Lab</div>
-      <div id="edgeVcpGateContent" class="signal-panel-body">--</div>
-    </div>
-    <div class="card">
-      <div class="card-title">Risk Budget</div>
-      <div id="edgeRiskBudgetContent" class="signal-panel-body">--</div>
-    </div>
-    <div class="card">
-      <div class="card-title">Next Rule Tests</div>
-      <div id="edgeRuleTestsContent" class="signal-panel-body">--</div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title">Source Calibration</div>
-    <div style="overflow-x:auto">
-      <table class="signal-table edge-table edge-source-table">
-        <thead>
-          <tr>
-            <th>Source</th>
-            <th>Signals</th>
-            <th>Paper</th>
-            <th>Closed</th>
-            <th>Win Rate</th>
-            <th>Expectancy</th>
-            <th>Confidence</th>
-            <th>Suggested Action</th>
-          </tr>
-        </thead>
-        <tbody id="edgeSourceRows">
-          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title">Score Bucket Calibration</div>
-    <div style="overflow-x:auto">
-      <table class="signal-table edge-table edge-bucket-table">
-        <thead>
-          <tr>
-            <th>Score Band</th>
-            <th>Total</th>
-            <th>Open</th>
-            <th>Closed</th>
-            <th>Avg Score</th>
-            <th>Win Rate</th>
-            <th>Expectancy</th>
-            <th>Read</th>
-          </tr>
-        </thead>
-        <tbody id="edgeScoreBucketRows">
-          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-<div id="signalResultsDashboard" class="tab-panel" style="display:none">
-  <div class="section-title signal-results-title">
-    <span>Signal Results & Calibration</span>
-    <button class="guide-btn" type="button" onclick="loadSignalResults()">Refresh</button>
-  </div>
-
-  <div class="card signal-brief-card">
-    <div>
-      <div class="card-title" style="margin-bottom:8px">Readiness Snapshot</div>
-      <div id="signalReadinessText" class="signal-brief-text">Loading signal outcome status...</div>
-    </div>
-    <div id="signalAsOf" class="signal-asof">--</div>
-  </div>
-
-  <div class="signal-kpi-grid">
-    <div class="metric signal-kpi"><b>Total Signals</b><span id="srSignals">--</span></div>
-    <div class="metric signal-kpi"><b>Open Paper</b><span id="srOpenPaper">--</span></div>
-    <div class="metric signal-kpi"><b>Closed Outcomes</b><span id="srClosed">--</span></div>
-    <div class="metric signal-kpi"><b>Expectancy</b><span id="srExpectancy">--</span></div>
-    <div class="metric signal-kpi"><b>Postmortems</b><span id="srPostmortems">--</span></div>
-  </div>
-
-  <div class="card decision-analytics-card" id="decisionAnalyticsPanel">
-    <div class="section-title analytics-section-title">
-      <span>Decision Quality Analytics</span>
-      <div class="horizon-switcher" style="display:inline-flex;gap:4px;margin-left:12px">
-        <button class="guide-btn horizon-btn active" id="btnHorizon5" data-horizon="5" type="button" onclick="switchDecisionHorizon('5')" style="background:var(--cyan);color:#000;font-weight:bold;padding:4px 10px;border-radius:6px">5D</button>
-        <button class="guide-btn horizon-btn" id="btnHorizon20" data-horizon="20" type="button" onclick="switchDecisionHorizon('20')" style="background:var(--bg3);color:var(--text);padding:4px 10px;border-radius:6px">20D (Swing)</button>
-        <button class="guide-btn horizon-btn" id="btnHorizon60" data-horizon="60" type="button" onclick="switchDecisionHorizon('60')" style="background:var(--bg3);color:var(--text);padding:4px 10px;border-radius:6px">60D (Trend)</button>
-      </div>
-      <span class="analytics-status" id="decisionAnalyticsStatus">Loading...</span>
-      <button class="guide-btn" type="button" onclick="loadDecisionAnalytics()">Refresh analytics</button>
-    </div>
-    <div id="decisionAnalyticsNotes" class="signal-note">กำลังอ่าน complete signal outcomes...</div>
-    <div class="analytics-kpi-grid">
-      <div class="metric signal-kpi"><b id="daExpectancyLabel">5D Expectancy</b><span id="daExpectancy">--</span></div>
-      <div class="metric signal-kpi"><b>Win Rate / 95% CI</b><span id="daWinRate">--</span></div>
-      <div class="metric signal-kpi"><b>Profit Factor</b><span id="daProfitFactor">--</span></div>
-      <div class="metric signal-kpi"><b>Max Drawdown</b><span id="daDrawdown">--</span></div>
-    </div>
-    <div class="analytics-grid-two">
-      <div>
-        <div class="analytics-subtitle">Score bucket performance</div>
-        <div class="analytics-bars" id="daScoreBars">--</div>
-      </div>
-      <div>
-        <div class="analytics-subtitle">Regime-conditioned expectancy</div>
-        <div class="analytics-bars" id="daRegimeBars">--</div>
-      </div>
-    </div>
-    <div class="analytics-grid-two analytics-detail-grid">
-      <div>
-        <div class="analytics-subtitle">Forward return by horizon</div>
-        <div class="analytics-table-wrap">
-          <table class="signal-table analytics-table">
-            <thead><tr><th>Days</th><th>N</th><th>Avg R</th><th>Avg return</th><th>Win rate</th></tr></thead>
-            <tbody id="daHorizonRows"><tr><td colspan="5">--</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-      <div>
-        <div class="analytics-subtitle">MAE / MFE excursion</div>
-        <div id="daMaeMfe" class="analytics-excursion">--</div>
-        <div class="analytics-subtitle" style="margin-top:18px">Probability calibration</div>
-        <div id="daCalibration" class="analytics-calibration">--</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="grid3 signal-results-grid">
-    <div class="card">
-      <div class="card-title">Outcome Maturity</div>
-      <div id="signalMaturityContent" class="signal-panel-body">--</div>
-    </div>
-    <div class="card">
-      <div class="card-title">Improvement Queue</div>
-      <div id="signalRecommendations" class="signal-panel-body">--</div>
-    </div>
-    <div class="card">
-      <div class="card-title">Data Coverage</div>
-      <div id="signalCoverageContent" class="signal-panel-body">--</div>
-    </div>
-  </div>
-
-  <div class="grid3 signal-results-grid">
-    <div class="card">
-      <div class="card-title">Freshness Monitor</div>
-      <div id="signalFreshnessContent" class="signal-panel-body">--</div>
-    </div>
-    <div class="card">
-      <div class="card-title">VCP Near Miss</div>
-      <div id="vcpNearMissContent" class="signal-panel-body">--</div>
-    </div>
-    <div class="card">
-      <div class="card-title">Auto-paper Gate</div>
-      <div id="autoPaperGateContent" class="signal-panel-body">--</div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title">Source Reliability</div>
-    <div style="overflow-x:auto">
-      <table class="signal-table signal-source-table">
-        <thead>
-          <tr>
-            <th>Source</th>
-            <th>Signals</th>
-            <th>Paper</th>
-            <th>Closed</th>
-            <th>Win Rate</th>
-            <th>Expectancy</th>
-            <th>Stage</th>
-            <th>Next Action</th>
-          </tr>
-        </thead>
-        <tbody id="signalSourceRows">
-          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title">Recent Thesis Candidates</div>
-    <div style="overflow-x:auto">
-      <table class="signal-table signal-thesis-table">
-        <thead>
-          <tr>
-            <th>Ticker</th>
-            <th>Source</th>
-            <th>Status</th>
-            <th>Score</th>
-            <th>Grade</th>
-            <th>Next Review</th>
-          </tr>
-        </thead>
-        <tbody id="signalThesisRows">
-          <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-<!-- AI BATTLE ARENA DASHBOARD -->
-<div id="aiBattleArenaDashboard" style="display:none;margin-top:16px">
-  <!-- Arena Header Banner -->
-  <div class="card" style="margin-bottom:20px;background:linear-gradient(135deg,rgba(0,212,255,0.08) 0%,rgba(156,39,176,0.08) 100%);border:1px solid rgba(0,212,255,0.3)">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
-      <div>
-        <h2 style="margin:0 0 6px 0;display:flex;align-items:center;gap:10px;font-size:1.4rem">
-          <span>⚔️ The Great Alpha Arena</span>
-          <span style="font-size:.8rem;padding:3px 10px;border-radius:20px;background:rgba(0,230,118,0.15);color:var(--green);border:1px solid rgba(0,230,118,0.3)">LIVE TOURNAMENT</span>
-        </h2>
-        <div style="font-size:.85rem;color:var(--muted)">
-          การประชันผลงานแบบ Head-to-Head: <strong>🤖 Quant Champion (คุณ)</strong> ปะทะ <strong>🧠 Jules AI Fund (ผม + Jules)</strong> • ทุนตั้งต้นฝั่งละ <span id="arenaTournamentSub">฿30,000</span>
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px">
-        <div id="arenaLeaderBanner" style="padding:8px 16px;border-radius:10px;background:var(--bg3);border:1px solid var(--border);font-weight:bold;font-size:.9rem">
-          🏁 สถานะ: กำลังโหลดข้อมูล...
-        </div>
-        <button class="btn-secondary" onclick="loadArenaDashboard()" style="padding:8px 14px;border-radius:8px;cursor:pointer">🔄 รีเฟรชสนามแข่ง</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Head-to-Head Arena Dual Cards -->
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:20px;margin-bottom:24px">
-    <!-- Left Card: Quant Systematic Champion -->
-    <div class="card" style="border-top:4px solid var(--cyan)">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
-        <div>
-          <div style="font-size:.75rem;color:var(--cyan);font-weight:700;text-transform:uppercase;letter-spacing:.5px">The Defending Champion</div>
-          <h3 style="margin:4px 0 2px 0;font-size:1.15rem">🤖 Quant Systematic Fund</h3>
-          <div style="font-size:.78rem;color:var(--muted)">Manager: คุณ + Systematic Rules Engine</div>
-        </div>
-        <div style="text-align:right">
-          <span id="quantBadge" style="font-size:.75rem;padding:3px 8px;border-radius:6px;background:rgba(0,212,255,0.12);color:var(--cyan);border:1px solid rgba(0,212,255,0.3);font-weight:600">Pure Quant</span>
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
-        <div class="metric"><b>พอร์ต (Equity)</b><br><span id="qEquity" style="font-size:1.05rem;font-weight:700">฿30,000.00</span></div>
-        <div class="metric"><b>เงินสด (Cash)</b><br><span id="qCash" style="font-size:1.05rem;font-weight:700">฿30,000.00</span></div>
-        <div class="metric"><b>ผลตอบแทนรวม</b><br><span id="qReturn" style="font-size:1.05rem;font-weight:700">0.00%</span></div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
-        <div class="metric"><b>กำไรสุทธิ (Net PnL)</b><br><span id="qNetPnl" style="font-size:.95rem">฿0.00</span></div>
-        <div class="metric"><b>Win Rate</b><br><span id="qWinRate" style="font-size:.95rem">0.0%</span></div>
-        <div class="metric"><b>Profit Factor</b><br><span id="qPf" style="font-size:.95rem">0.00</span></div>
-      </div>
-
-      <div style="font-size:.85rem;font-weight:700;margin-bottom:8px;color:var(--text);display:flex;justify-content:space-between">
-        <span>📌 หุ้นที่ถืออยู่ (Active Holdings)</span>
-        <span id="qHoldingsCount" style="font-size:.75rem;color:var(--muted)">0/4 ตัว</span>
-      </div>
-      <div style="overflow-x:auto;margin-bottom:16px">
-        <table class="signal-table" style="font-size:.8rem">
-          <thead>
-            <tr><th>Symbol</th><th>หุ้น</th><th>ทุน</th><th>ราคาล่าสุด</th><th>กำไร/ขาดทุน</th></tr>
-          </thead>
-          <tbody id="quantOpenRows">
-            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">ยังไม่มีสถานะถือครอง</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div style="font-size:.85rem;font-weight:700;margin-bottom:8px;color:var(--text)">
-        📜 ประวัติการเทรดล่าสุด (Closed Trades)
-      </div>
-      <div style="overflow-x:auto">
-        <table class="signal-table" style="font-size:.8rem">
-          <thead>
-            <tr><th>Symbol</th><th>เข้า</th><th>ออก</th><th>ผลลัพธ์</th><th>เหตุผลการปิด</th></tr>
-          </thead>
-          <tbody id="quantClosedRows">
-            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">ยังไม่มีประวัติเทรดในรอบนี้</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Right Card: Jules AI Autonomous Fund -->
-    <div class="card" style="border-top:4px solid var(--purple)">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
-        <div>
-          <div style="font-size:.75rem;color:var(--purple);font-weight:700;text-transform:uppercase;letter-spacing:.5px">The AI Challenger</div>
-          <h3 style="margin:4px 0 2px 0;font-size:1.15rem">🧠 Jules AI Autonomous Fund</h3>
-          <div style="font-size:.78rem;color:var(--muted)">Manager: Jules AI + Antigravity (AI Coach)</div>
-        </div>
-        <div style="text-align:right">
-          <span id="julesBadge" style="font-size:.75rem;padding:3px 8px;border-radius:6px;background:rgba(156,39,176,0.15);color:var(--purple);border:1px solid rgba(156,39,176,0.3);font-weight:600">Cognitive AI</span>
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
-        <div class="metric"><b>พอร์ต (Equity)</b><br><span id="jEquity" style="font-size:1.05rem;font-weight:700">฿30,000.00</span></div>
-        <div class="metric"><b>เงินสด (Cash)</b><br><span id="jCash" style="font-size:1.05rem;font-weight:700">฿30,000.00</span></div>
-        <div class="metric"><b>ผลตอบแทนรวม</b><br><span id="jReturn" style="font-size:1.05rem;font-weight:700">0.00%</span></div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
-        <div class="metric"><b>กำไรสุทธิ (Net PnL)</b><br><span id="jNetPnl" style="font-size:.95rem">฿0.00</span></div>
-        <div class="metric"><b>Win Rate</b><br><span id="jWinRate" style="font-size:.95rem">0.0%</span></div>
-        <div class="metric"><b>Profit Factor</b><br><span id="jPf" style="font-size:.95rem">0.00</span></div>
-      </div>
-
-      <!-- Jules Trader DNA & Self-Evolution Status -->
-      <div style="background:rgba(156,39,176,0.08);border:1px solid rgba(156,39,176,0.25);border-radius:8px;padding:10px 12px;margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <span style="font-size:.8rem;font-weight:700;color:var(--purple)">🧬 Autonomous Trader DNA</span>
-          <span id="jDnaGen" style="font-size:.72rem;background:var(--purple);color:#fff;padding:2px 7px;border-radius:4px;font-weight:600">Gen 1</span>
-        </div>
-        <div style="font-size:.74rem;color:var(--muted);margin-bottom:4px">Active Evolved Rules & Behavioral Filters:</div>
-        <ul id="jDnaRules" style="margin:0;padding-left:18px;font-size:.74rem;color:var(--text);line-height:1.5">
-          <li>กำลังโหลดกฎที่ได้เรียนรู้...</li>
-        </ul>
-      </div>
-
-      <div style="font-size:.85rem;font-weight:700;margin-bottom:8px;color:var(--text);display:flex;justify-content:space-between">
-        <span>📌 หุ้นที่ถืออยู่ (Active Holdings)</span>
-        <span id="jHoldingsCount" style="font-size:.75rem;color:var(--muted)">0/4 ตัว</span>
-      </div>
-      <div style="overflow-x:auto;margin-bottom:16px">
-        <table class="signal-table" style="font-size:.8rem">
-          <thead>
-            <tr><th>Symbol</th><th>หุ้น</th><th>ทุน</th><th>ราคาล่าสุด</th><th>กำไร/ขาดทุน</th></tr>
-          </thead>
-          <tbody id="julesOpenRows">
-            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">ยังไม่มีสถานะถือครอง</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div style="font-size:.85rem;font-weight:700;margin-bottom:8px;color:var(--text)">
-        📜 ประวัติการเทรดล่าสุด (Closed Trades)
-      </div>
-      <div style="overflow-x:auto">
-        <table class="signal-table" style="font-size:.8rem">
-          <thead>
-            <tr><th>Symbol</th><th>เข้า</th><th>ออก</th><th>ผลลัพธ์</th><th>เหตุผลการปิด</th></tr>
-          </thead>
-          <tbody id="julesClosedRows">
-            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">ยังไม่มีประวัติเทรดในรอบนี้</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- Fair Play Rules of Engagement -->
-  <div class="card" style="background:var(--bg2);border:1px solid var(--border)">
-    <div style="font-size:.88rem;font-weight:700;color:var(--gold);margin-bottom:8px">
-      🤝 กติกาการแข่งขันที่เป็นธรรม (Fair Play Tournament Rules)
-    </div>
-    <div id="arenaRulesText" style="font-size:.8rem;color:var(--muted);line-height:1.6">
-      • <strong>ทุนเริ่มต้นเท่ากัน:</strong> กองทุนละ ฿30,000.00 (รวมมูลค่าพอร์ตทดสอบ ฿60,000)<br>
-      • <strong>คิดต้นทุนจริง:</strong> หักค่าคอมมิชชั่น InnovestX 0.21692% ทั้งขาซื้อและขาขาย และบังคับซื้อขายเป็น SET Board Lot 100 หุ้น<br>
-      • <strong>คุมความเสี่ยงสูงสุด:</strong> จำกัดการถือสถานะพร้อมกันไม่เกิน 4 ตัวต่อกองทุน เพื่อป้องกันการทุ่มเงินซื้อตัวเดียว<br>
-      • <strong>ความโปร่งใส 100%:</strong> ไม่มีใครแก้ไขตัวเลขในฐานข้อมูลได้ ทุกคำสั่งมี Timestamp, Decision Trace และบันทึกลง Git แบบเปิดเผย
-    </div>
-  </div>
-</div>
+</section>
 
 <div id="toast"></div>
 
+<script src="{{ url_for('static', filename='js/legends.js') }}"></script>
+<script src="{{ url_for('static', filename='js/valuation.js') }}"></script>
+<script src="{{ url_for('static', filename='js/workspace.js') }}"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

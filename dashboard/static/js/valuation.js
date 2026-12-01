@@ -1,0 +1,136 @@
+/* Valuation Overlay (5Y P/E Bands + Forward P/E) & S&P 500 Shiller CAPE Trend */
+
+async function applyStockValuationOverlay(container, candleSeries, symbol) {
+  if (!container || !candleSeries || !symbol) return;
+  try {
+    const res = await fetch(`/api/valuation/${encodeURIComponent(symbol)}`);
+    if (!res.ok) return;
+    const v = await res.json();
+    if (!v || !v.ok) return;
+
+    // Draw 5-Year Historical P/E Price Bands on the candlestick chart
+    const bands = [
+      { price: v.implied_cheap_price, color: '#0f766e', title: v.pe_low_band ? `5Y Cheap (${v.pe_low_band}x)` : '5Y Cheap' },
+      { price: v.implied_fair_price, color: '#b45309', title: v.pe_mean_5y ? `5Y Mean P/E (${v.pe_mean_5y}x)` : '5Y Mean P/E' },
+      { price: v.implied_expensive_price, color: '#be123c', title: v.pe_high_band ? `5Y Exp (${v.pe_high_band}x)` : '5Y Exp' },
+    ];
+    bands.forEach(b => {
+      if (b.price && Number(b.price) > 0) {
+        candleSeries.createPriceLine({
+          price: Number(b.price),
+          color: b.color,
+          lineWidth: 1,
+          lineStyle: 3,
+          axisLabelVisible: true,
+          title: b.title,
+        });
+      }
+    });
+
+    // Render compact valuation badge strip below the chart
+    let strip = container.nextElementSibling;
+    if (!strip || !strip.classList || !strip.classList.contains('valuation-strip')) {
+      strip = document.createElement('div');
+      strip.className = 'valuation-strip';
+      strip.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;margin-top:8px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:.78rem;';
+      container.insertAdjacentElement('afterend', strip);
+    }
+    const zoneColors = { CHEAP: 'var(--green)', FAIR: 'var(--gold)', EXPENSIVE: 'var(--red)', UNKNOWN: 'var(--muted)' };
+    const zCol = zoneColors[v.pe_zone] || 'var(--muted)';
+    const tPe = v.trailing_pe != null ? `${v.trailing_pe.toFixed(1)}x` : 'N/A';
+    const fPe = v.forward_pe != null ? `${v.forward_pe.toFixed(1)}x` : 'N/A';
+    const mPe = v.pe_mean_5y != null ? `${v.pe_mean_5y.toFixed(1)}x` : 'N/A';
+    const gStr = v.eps_growth_est_pct != null ? ` (${v.eps_growth_est_pct >= 0 ? '+' : ''}${v.eps_growth_est_pct.toFixed(1)}% EPS)` : '';
+    strip.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-variant-numeric:tabular-nums">
+        <span><strong>Trailing P/E:</strong> ${tPe}</span>
+        <span><strong>Forward P/E:</strong> <span style="color:var(--cyan);font-weight:700">${fPe}</span>${gStr}</span>
+        <span><strong>5Y Mean P/E:</strong> ${mPe}</span>
+        <span style="padding:2px 8px;border-radius:999px;background:var(--bg2);border:1px solid ${zCol};color:${zCol};font-weight:700">${v.valuation_signal || v.pe_zone}</span>
+      </div>
+      <div style="color:var(--muted)">${v.verdict_th || ''}</div>
+    `;
+  } catch (_) {
+    // Non-blocking overlay
+  }
+}
+
+async function loadMarketCapeTrend() {
+  if (typeof currentMarket !== 'undefined' && currentMarket !== 'US') return;
+  const container = document.getElementById('capeTrendChart');
+  const sel = document.getElementById('capeMonthsSelect');
+  if (!container) return;
+  const months = sel ? parseInt(sel.value || '120', 10) : 120;
+  try {
+    const res = await fetch(`/api/market-cape?months=${months}`);
+    const data = await res.json();
+    if (!data || !data.ok || !Array.isArray(data.series) || !data.series.length) {
+      const g = document.getElementById('capeGuidance');
+      if (g) g.textContent = '⚠️ ไม่สามารถโหลดข้อมูล Shiller CAPE ได้ในขณะนี้';
+      return;
+    }
+
+    const zoneColors = { CHEAP: 'var(--green)', FAIR: 'var(--cyan)', ELEVATED: 'var(--gold)', EXPENSIVE: 'var(--red)' };
+    const zCol = zoneColors[data.zone] || 'var(--text)';
+    const curEl = document.getElementById('capeCurrent');
+    const zoneEl = document.getElementById('capeZone');
+    const meanEl = document.getElementById('capeMean');
+    const pctEl = document.getElementById('capePercentile');
+    const guidEl = document.getElementById('capeGuidance');
+    if (curEl) { curEl.textContent = `${Number(data.current_cape).toFixed(2)}x`; curEl.style.color = zCol; }
+    if (zoneEl) { zoneEl.textContent = data.zone || '—'; zoneEl.style.color = zCol; }
+    if (meanEl) meanEl.textContent = `${data.all_time_mean}x / ${data.all_time_median}x`;
+    if (pctEl) pctEl.textContent = `${data.percentile}%`;
+    if (guidEl) guidEl.textContent = `As of ${data.as_of} (${data.source}) — ${data.guidance || ''}`;
+
+    const stripCape = document.getElementById('verdictMacroVal');
+    if (stripCape && typeof currentMarket !== 'undefined' && currentMarket === 'US') {
+      stripCape.textContent = `CAPE ${Number(data.current_cape).toFixed(1)}x (${data.zone})`;
+      stripCape.style.color = zCol;
+    }
+
+    if (container._resizeObserver) {
+      container._resizeObserver.disconnect();
+      delete container._resizeObserver;
+    }
+    container.innerHTML = '';
+    const theme = getChartTheme();
+    const chart = LightweightCharts.createChart(container, {
+      width: container.clientWidth || 600,
+      height: container.clientHeight || 250,
+      layout: { background: { color: theme.bg2 }, textColor: theme.text },
+      grid: { vertLines: { color: theme.border }, horzLines: { color: theme.border } },
+      timeScale: { borderColor: theme.border },
+      rightPriceScale: { borderColor: theme.border },
+    });
+    const ro = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+          chart.resize(entry.contentRect.width, entry.contentRect.height);
+        }
+      }
+    });
+    ro.observe(container);
+    container._resizeObserver = ro;
+
+    const areaSeries = chart.addAreaSeries({
+      lineColor: '#1d4ed8',
+      topColor: 'rgba(29, 78, 216, 0.22)',
+      bottomColor: 'rgba(29, 78, 216, 0.02)',
+      lineWidth: 2,
+      title: 'Shiller CAPE',
+    });
+    areaSeries.setData(data.series.map(pt => ({ time: pt.time, value: pt.value })));
+
+    if (data.all_time_mean) {
+      areaSeries.createPriceLine({ price: data.all_time_mean, color: '#0f766e', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `Mean ${data.all_time_mean}x` });
+    }
+    areaSeries.createPriceLine({ price: 25, color: '#b45309', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: 'Elevated 25x' });
+    areaSeries.createPriceLine({ price: 32, color: '#be123c', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: 'Expensive 32x' });
+
+    chart.timeScale().fitContent();
+  } catch (err) {
+    const g = document.getElementById('capeGuidance');
+    if (g) g.textContent = `⚠️ โหลด Shiller CAPE ล้มเหลว: ${err.message}`;
+  }
+}
