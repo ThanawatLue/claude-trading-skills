@@ -1,5 +1,5 @@
 # 🎯 Jules AI Fund (TH): Daily Mission & Research Briefing
-**วันที่:** 2026-12-03 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
+**วันที่:** 2026-12-04 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
 
 ---
 
@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. CREDIT.BK** | ฿25.20 | **200** หุ้น | ฿5,040.00 | ฿24.40 (-3.2%) | ฿26.50 (Swing Target) | RSI: 66.8 | Vol: 3.2x | Swing Score: 75.2 |
+| **1. TU.BK** | ฿13.75 | **500** หุ้น | ฿6,875.00 | ฿13.30 (-3.3%) | ฿14.40 (Swing Target) | RSI: 66.5 | Vol: 1.8x | Swing Score: 61.2 |
 | **2. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
 | **3. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
-| **4. BDMS.BK** | ฿20.90 | **300** หุ้น | ฿6,270.00 | ฿19.80 (-5.3%) | ฿23.10 (2.0R) | High Volume: 68,367,300 shares @ ฿20.90 |
-| **5. CCET.BK** | ฿6.20 | **1,100** หุ้น | ฿6,820.00 | ฿5.85 (-5.6%) | ฿6.90 (2.0R) | High Volume: 64,862,200 shares @ ฿6.20 |
-| **6. OSP.BK** | ฿20.40 | **300** หุ้น | ฿6,120.00 | ฿19.70 (-3.4%) | ฿21.50 (Swing Target) | RSI: 71.9 | Vol: 2.3x | Swing Score: 59.2 |
+| **4. CCET.BK** | ฿6.06 | **1,100** หุ้น | ฿6,666.00 | ฿5.75 (-5.1%) | ฿6.65 (2.0R) | High Volume: 46,839,500 shares @ ฿6.06 |
+| **5. APP.BK** | ฿3.60 | **1,900** หุ้น | ฿6,840.00 | ฿3.48 (-3.3%) | ฿3.80 (Swing Target) | RSI: 59.1 | Vol: 1.7x | Swing Score: 59.8 |
+| **6. KLINIQ.BK** | ฿37.90 | **100** หุ้น | ฿3,790.00 | ฿36.25 (-4.4%) | ฿40.50 (Swing Target) | RSI: 68.3 | Vol: 2.2x | Swing Score: 59.4 |
 
 ---
 
@@ -48,15 +48,15 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: CREDIT.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_CREDIT.yaml
+# Order Template 1: TU.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_TU.yaml
 action: buy
-symbol: "CREDIT.BK"
+symbol: "TU.BK"
 market: "TH"
-shares: 200
-entry_price: 25.20
-stop_price: 24.40
-target_price: 26.50
+shares: 500
+entry_price: 13.75
+stop_price: 13.30
+target_price: 14.40
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
@@ -87,40 +87,40 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 4: BDMS.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BDMS.yaml
-action: buy
-symbol: "BDMS.BK"
-market: "TH"
-shares: 300
-entry_price: 20.90
-stop_price: 19.80
-target_price: 23.10
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 5: CCET.BK
+# Order Template 4: CCET.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_CCET.yaml
 action: buy
 symbol: "CCET.BK"
 market: "TH"
 shares: 1100
-entry_price: 6.20
-stop_price: 5.85
-target_price: 6.90
+entry_price: 6.06
+stop_price: 5.75
+target_price: 6.65
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 6: OSP.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_OSP.yaml
+# Order Template 5: APP.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_APP.yaml
 action: buy
-symbol: "OSP.BK"
+symbol: "APP.BK"
 market: "TH"
-shares: 300
-entry_price: 20.40
-stop_price: 19.70
-target_price: 21.50
+shares: 1900
+entry_price: 3.60
+stop_price: 3.48
+target_price: 3.80
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 6: KLINIQ.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_KLINIQ.yaml
+action: buy
+symbol: "KLINIQ.BK"
+market: "TH"
+shares: 100
+entry_price: 37.90
+stop_price: 36.25
+target_price: 40.50
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
