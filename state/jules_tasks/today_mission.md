@@ -1,5 +1,5 @@
 # 🎯 Jules AI Fund (TH): Daily Mission & Research Briefing
-**วันที่:** 2026-12-10 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
+**วันที่:** 2026-12-11 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
 
 ---
 
@@ -28,10 +28,10 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **1. ITC.BK** | ฿18.10 | **300** หุ้น | ฿5,430.00 | ฿17.50 (-3.3%) | ฿19.00 (Swing Target) | RSI: 67.8 | Vol: 2.5x | Swing Score: 69.0 |
 | **2. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
-| **3. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
-| **4. JMART.BK** | ฿9.55 | **700** หุ้น | ฿6,685.00 | ฿9.05 (-5.2%) | ฿10.50 (2.0R) | High Volume: 27,323,000 shares @ ฿9.55 |
-| **5. BAM.BK** | ฿6.95 | **1,000** หุ้น | ฿6,950.00 | ฿6.60 (-5.0%) | ฿7.65 (2.0R) | High Volume: 22,319,800 shares @ ฿6.95 |
-| **6. OSP.BK** | ฿21.35 | **300** หุ้น | ฿6,405.00 | ฿20.20 (-5.4%) | ฿23.60 (2.0R) | CANSLIM Score: 52.2 | 52w Dist: -1.4% |
+| **3. MINT.BK** | ฿23.45 | **200** หุ้น | ฿4,690.00 | ฿22.20 (-5.3%) | ฿25.75 (2.0R) | High Volume: 84,660,100 shares @ ฿23.45 |
+| **4. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
+| **5. IVL.BK** | ฿22.85 | **300** หุ้น | ฿6,855.00 | ฿21.70 (-5.0%) | ฿25.00 (2.0R) | High Volume: 47,354,200 shares @ ฿22.85 |
+| **6. OSP.BK** | ฿21.45 | **300** หุ้น | ฿6,435.00 | ฿20.30 (-5.4%) | ฿23.70 (2.0R) | CANSLIM Score: 52.2 | 52w Dist: -0.9% |
 
 ---
 
@@ -74,7 +74,20 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 3: GUNKUL.BK
+# Order Template 3: MINT.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_MINT.yaml
+action: buy
+symbol: "MINT.BK"
+market: "TH"
+shares: 200
+entry_price: 23.45
+stop_price: 22.20
+target_price: 25.75
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 4: GUNKUL.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GUNKUL.yaml
 action: buy
 symbol: "GUNKUL.BK"
@@ -87,28 +100,15 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 4: JMART.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_JMART.yaml
+# Order Template 5: IVL.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IVL.yaml
 action: buy
-symbol: "JMART.BK"
+symbol: "IVL.BK"
 market: "TH"
-shares: 700
-entry_price: 9.55
-stop_price: 9.05
-target_price: 10.50
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 5: BAM.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BAM.yaml
-action: buy
-symbol: "BAM.BK"
-market: "TH"
-shares: 1000
-entry_price: 6.95
-stop_price: 6.60
-target_price: 7.65
+shares: 300
+entry_price: 22.85
+stop_price: 21.70
+target_price: 25.00
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
@@ -119,8 +119,8 @@ action: buy
 symbol: "OSP.BK"
 market: "TH"
 shares: 300
-entry_price: 21.35
-stop_price: 20.20
-target_price: 23.60
+entry_price: 21.45
+stop_price: 20.30
+target_price: 23.70
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
