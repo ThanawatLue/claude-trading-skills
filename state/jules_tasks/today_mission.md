@@ -1,5 +1,5 @@
 # 🎯 Jules AI Fund (TH): Daily Mission & Research Briefing
-**วันที่:** 2026-12-14 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
+**วันที่:** 2026-12-15 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
 
 ---
 
@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. AAI.BK** | ฿4.26 | **1,600** หุ้น | ฿6,816.00 | ฿4.12 (-3.3%) | ฿4.48 (Swing Target) | RSI: 57.6 | Vol: 4.2x | Swing Score: 61.2 |
-| **2. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
-| **3. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
-| **4. JMART.BK** | ฿9.55 | **700** หุ้น | ฿6,685.00 | ฿9.05 (-5.2%) | ฿10.50 (2.0R) | High Volume: 27,323,000 shares @ ฿9.55 |
-| **5. BAM.BK** | ฿6.95 | **1,000** หุ้น | ฿6,950.00 | ฿6.60 (-5.0%) | ฿7.65 (2.0R) | High Volume: 22,319,800 shares @ ฿6.95 |
-| **6. GABLE.BK** | ฿4.62 | **1,500** หุ้น | ฿6,930.00 | ฿4.44 (-3.9%) | ฿4.92 (Swing Target) | RSI: 65.0 | Vol: 1.4x | Swing Score: 54.4 |
+| **1. TEGH.BK** | ฿3.20 | **2,100** หุ้น | ฿6,720.00 | ฿3.10 (-3.1%) | ฿3.38 (Swing Target) | RSI: 63.8 | Vol: 3.5x | Swing Score: 65.0 |
+| **2. NSL.BK** | ฿23.90 | **200** หุ้น | ฿4,780.00 | ฿23.10 (-3.3%) | ฿25.00 (Swing Target) | RSI: 67.4 | Vol: 2.9x | Swing Score: 63.5 |
+| **3. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
+| **4. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
+| **5. JMART.BK** | ฿9.55 | **700** หุ้น | ฿6,685.00 | ฿9.05 (-5.2%) | ฿10.50 (2.0R) | High Volume: 27,323,000 shares @ ฿9.55 |
+| **6. PYLON.BK** | ฿3.78 | **1,800** หุ้น | ฿6,804.00 | ฿3.66 (-3.2%) | ฿3.98 (Swing Target) | RSI: 62.4 | Vol: 2.1x | Swing Score: 55.6 |
 
 ---
 
@@ -48,20 +48,33 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: AAI.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_AAI.yaml
+# Order Template 1: TEGH.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_TEGH.yaml
 action: buy
-symbol: "AAI.BK"
+symbol: "TEGH.BK"
 market: "TH"
-shares: 1600
-entry_price: 4.26
-stop_price: 4.12
-target_price: 4.48
+shares: 2100
+entry_price: 3.20
+stop_price: 3.10
+target_price: 3.38
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 2: IRPC.BK
+# Order Template 2: NSL.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_NSL.yaml
+action: buy
+symbol: "NSL.BK"
+market: "TH"
+shares: 200
+entry_price: 23.90
+stop_price: 23.10
+target_price: 25.00
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 3: IRPC.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IRPC.yaml
 action: buy
 symbol: "IRPC.BK"
@@ -74,7 +87,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 3: GUNKUL.BK
+# Order Template 4: GUNKUL.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GUNKUL.yaml
 action: buy
 symbol: "GUNKUL.BK"
@@ -87,7 +100,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 4: JMART.BK
+# Order Template 5: JMART.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_JMART.yaml
 action: buy
 symbol: "JMART.BK"
@@ -100,27 +113,14 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 5: BAM.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BAM.yaml
+# Order Template 6: PYLON.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_PYLON.yaml
 action: buy
-symbol: "BAM.BK"
+symbol: "PYLON.BK"
 market: "TH"
-shares: 1000
-entry_price: 6.95
-stop_price: 6.60
-target_price: 7.65
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 6: GABLE.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GABLE.yaml
-action: buy
-symbol: "GABLE.BK"
-market: "TH"
-shares: 1500
-entry_price: 4.62
-stop_price: 4.44
-target_price: 4.92
+shares: 1800
+entry_price: 3.78
+stop_price: 3.66
+target_price: 3.98
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
