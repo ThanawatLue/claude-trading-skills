@@ -1,5 +1,5 @@
 # 🎯 Jules AI Fund (TH): Daily Mission & Research Briefing
-**วันที่:** 2026-12-16 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
+**วันที่:** 2026-12-17 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
 
 ---
 
@@ -22,14 +22,16 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 ---
 
 ## 🔍 รายชื่อหุ้นเป้าหมายวันนี้ (Top Scouted Candidates)
-ระบบ VM Scout คัดกรองหุ้นสวิงโมเมนตัมและงบการเงินมาให้พิจารณา 4 ตัว:
+ระบบ VM Scout คัดกรองหุ้นสวิงโมเมนตัมและงบการเงินมาให้พิจารณา 6 ตัว:
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
-| **2. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
-| **3. JMART.BK** | ฿9.55 | **700** หุ้น | ฿6,685.00 | ฿9.05 (-5.2%) | ฿10.50 (2.0R) | High Volume: 27,323,000 shares @ ฿9.55 |
-| **4. OSP.BK** | ฿21.20 | **300** หุ้น | ฿6,360.00 | ฿20.10 (-5.2%) | ฿23.40 (2.0R) | CANSLIM Score: 49.2 | 52w Dist: -2.3% |
+| **1. CPNREIT.BK** | ฿13.25 | **500** หุ้น | ฿6,625.00 | ฿12.80 (-3.4%) | ฿13.90 (Swing Target) | RSI: 60.4 | Vol: 2.9x | Swing Score: 70.8 |
+| **2. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
+| **3. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
+| **4. BEM.BK** | ฿6.88 | **1,000** หุ้น | ฿6,880.00 | ฿6.50 (-5.5%) | ฿7.60 (2.0R) | High Volume: 57,263,100 shares @ ฿6.88 |
+| **5. IVL.BK** | ฿22.60 | **300** หุ้น | ฿6,780.00 | ฿21.40 (-5.3%) | ฿25.00 (2.0R) | High Volume: 41,987,200 shares @ ฿22.60 |
+| **6. BDMS.BK** | ฿20.70 | **300** หุ้น | ฿6,210.00 | ฿19.60 (-5.3%) | ฿22.90 (2.0R) | High Volume: 37,040,200 shares @ ฿20.70 |
 
 ---
 
@@ -46,7 +48,20 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: IRPC.BK
+# Order Template 1: CPNREIT.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_CPNREIT.yaml
+action: buy
+symbol: "CPNREIT.BK"
+market: "TH"
+shares: 500
+entry_price: 13.25
+stop_price: 12.80
+target_price: 13.90
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 2: IRPC.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IRPC.yaml
 action: buy
 symbol: "IRPC.BK"
@@ -59,7 +74,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 2: GUNKUL.BK
+# Order Template 3: GUNKUL.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GUNKUL.yaml
 action: buy
 symbol: "GUNKUL.BK"
@@ -72,27 +87,40 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 3: JMART.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_JMART.yaml
+# Order Template 4: BEM.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BEM.yaml
 action: buy
-symbol: "JMART.BK"
+symbol: "BEM.BK"
 market: "TH"
-shares: 700
-entry_price: 9.55
-stop_price: 9.05
-target_price: 10.50
+shares: 1000
+entry_price: 6.88
+stop_price: 6.50
+target_price: 7.60
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 4: OSP.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_OSP.yaml
+# Order Template 5: IVL.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IVL.yaml
 action: buy
-symbol: "OSP.BK"
+symbol: "IVL.BK"
 market: "TH"
 shares: 300
-entry_price: 21.20
-stop_price: 20.10
-target_price: 23.40
+entry_price: 22.60
+stop_price: 21.40
+target_price: 25.00
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 6: BDMS.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BDMS.yaml
+action: buy
+symbol: "BDMS.BK"
+market: "TH"
+shares: 300
+entry_price: 20.70
+stop_price: 19.60
+target_price: 22.90
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
