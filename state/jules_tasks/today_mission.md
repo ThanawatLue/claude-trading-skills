@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. VCOM.BK** | ฿3.92 | **1,700** หุ้น | ฿6,664.00 | ฿3.80 (-3.1%) | ฿4.14 (Swing Target) | RSI: 59.4 | Vol: 8.4x | Swing Score: 67.1 |
-| **2. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
-| **3. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
-| **4. JMART.BK** | ฿9.55 | **700** หุ้น | ฿6,685.00 | ฿9.05 (-5.2%) | ฿10.50 (2.0R) | High Volume: 27,323,000 shares @ ฿9.55 |
-| **5. BAM.BK** | ฿6.95 | **1,000** หุ้น | ฿6,950.00 | ฿6.60 (-5.0%) | ฿7.65 (2.0R) | High Volume: 22,319,800 shares @ ฿6.95 |
-| **6. OSP.BK** | ฿20.80 | **300** หุ้น | ฿6,240.00 | ฿19.70 (-5.3%) | ฿23.00 (2.0R) | CANSLIM Score: 49.2 | 52w Dist: -4.1% |
+| **1. CMAN.BK** | ฿2.74 | **2,500** หุ้น | ฿6,850.00 | ฿2.66 (-2.9%) | ฿2.90 (Swing Target) | RSI: 47.8 | Vol: 1.6x | Swing Score: 64.1 |
+| **2. VAYU1.BK** | ฿11.45 | **600** หุ้น | ฿6,870.00 | ฿10.90 (-4.8%) | ฿12.20 (Swing Target) | RSI: 71.6 | Vol: 4.4x | Swing Score: 62.3 |
+| **3. TRUE.BK** | ฿13.00 | **500** หุ้น | ฿6,500.00 | ฿12.30 (-5.4%) | ฿14.40 (2.0R) | High Volume: 98,525,000 shares @ ฿13.00 |
+| **4. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
+| **5. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
+| **6. PTT.BK** | ฿38.20 | **100** หุ้น | ฿3,820.00 | ฿36.25 (-5.1%) | ฿42.00 (2.0R) | High Volume: 54,885,300 shares @ ฿38.20 |
 
 ---
 
@@ -48,20 +48,46 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: VCOM.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_VCOM.yaml
+# Order Template 1: CMAN.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_CMAN.yaml
 action: buy
-symbol: "VCOM.BK"
+symbol: "CMAN.BK"
 market: "TH"
-shares: 1700
-entry_price: 3.92
-stop_price: 3.80
-target_price: 4.14
+shares: 2500
+entry_price: 2.74
+stop_price: 2.66
+target_price: 2.90
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 2: IRPC.BK
+# Order Template 2: VAYU1.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_VAYU1.yaml
+action: buy
+symbol: "VAYU1.BK"
+market: "TH"
+shares: 600
+entry_price: 11.45
+stop_price: 10.90
+target_price: 12.20
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 3: TRUE.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_TRUE.yaml
+action: buy
+symbol: "TRUE.BK"
+market: "TH"
+shares: 500
+entry_price: 13.00
+stop_price: 12.30
+target_price: 14.40
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 4: IRPC.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IRPC.yaml
 action: buy
 symbol: "IRPC.BK"
@@ -74,7 +100,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 3: GUNKUL.BK
+# Order Template 5: GUNKUL.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GUNKUL.yaml
 action: buy
 symbol: "GUNKUL.BK"
@@ -87,40 +113,14 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 4: JMART.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_JMART.yaml
+# Order Template 6: PTT.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_PTT.yaml
 action: buy
-symbol: "JMART.BK"
+symbol: "PTT.BK"
 market: "TH"
-shares: 700
-entry_price: 9.55
-stop_price: 9.05
-target_price: 10.50
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 5: BAM.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BAM.yaml
-action: buy
-symbol: "BAM.BK"
-market: "TH"
-shares: 1000
-entry_price: 6.95
-stop_price: 6.60
-target_price: 7.65
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 6: OSP.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_OSP.yaml
-action: buy
-symbol: "OSP.BK"
-market: "TH"
-shares: 300
-entry_price: 20.80
-stop_price: 19.70
-target_price: 23.00
+shares: 100
+entry_price: 38.20
+stop_price: 36.25
+target_price: 42.00
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
