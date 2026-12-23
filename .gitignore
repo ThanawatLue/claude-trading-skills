@@ -57,6 +57,9 @@ state/*
 !state/jules_tasks/
 !state/jules_orders/
 !state/jules_memory/
+!state/jules_us_tasks/
+!state/jules_us_orders/
+!state/jules_us_memory/
 
 # Secrets
 .env

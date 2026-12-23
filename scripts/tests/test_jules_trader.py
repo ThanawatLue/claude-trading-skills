@@ -909,6 +909,80 @@ class TestJulesTrader(unittest.TestCase):
         self.assertIn("Gap-down breakdown invalidated order", res_gap[0]["error"])
         self.assertFalse(order_gap.exists())
 
+    def test_stale_posture_falls_back_to_live_tv_breadth_not_normal(self):
+        """Stale (>3d) posture file must NEVER silently fall back to NORMAL (75%); use live TV breadth."""
+        import os
+        import time
+
+        reports = self.test_dir / "reports"
+        reports.mkdir(parents=True, exist_ok=True)
+        stale_file = reports / "exposure_posture_US_2026-10-23_134000.json"
+        stale_file.write_text(
+            json.dumps(
+                {
+                    "market": "US",
+                    "recommendation": "CASH_PRIORITY",
+                    "exposure_ceiling_pct": 16,
+                }
+            ),
+            encoding="utf-8",
+        )
+        old_ts = time.time() - (10 * 86400)
+        os.utime(stale_file, (old_ts, old_ts))
+
+        mock_breadth = {
+            "total_stocks": 500,
+            "pct_above_sma50": 44.4,
+            "pct_above_sma200": 53.0,
+            "new_52w_highs": 22,
+            "new_52w_lows": 1,
+        }
+        with (
+            patch.object(jt, "REPORTS_DIR", reports),
+            patch("scripts.lib.tv_client.get_us_breadth", return_value=mock_breadth),
+        ):
+            posture = jt.get_latest_exposure_posture(market="US")
+
+        self.assertEqual(posture["recommendation"], "REDUCE_ONLY")
+        self.assertEqual(posture["exposure_ceiling_pct"], 40.0)
+        self.assertEqual(posture["source"], "tv_breadth_fallback")
+        self.assertGreaterEqual(posture["composite_score"], 40.0)
+
+    def test_stale_posture_and_tv_failure_fails_safe_to_cash_priority(self):
+        """If posture is stale/missing AND live TV breadth fails, fail safe to CASH_PRIORITY."""
+        reports = self.test_dir / "empty_reports"
+        reports.mkdir(parents=True, exist_ok=True)
+        with (
+            patch.object(jt, "REPORTS_DIR", reports),
+            patch("scripts.lib.tv_client.get_us_breadth", side_effect=RuntimeError("TV down")),
+        ):
+            posture = jt.get_latest_exposure_posture(market="US")
+
+        self.assertEqual(posture["recommendation"], "CASH_PRIORITY")
+        self.assertEqual(posture["exposure_ceiling_pct"], 15.0)
+        self.assertTrue(posture.get("stale_fallback"))
+
+    def test_th_stale_posture_uses_live_thai_tv_breadth_fallback(self):
+        """TH stale/missing posture must use live Thai TV breadth rather than assuming NORMAL."""
+        reports = self.test_dir / "empty_reports_th"
+        reports.mkdir(parents=True, exist_ok=True)
+        mock_th_breadth = {
+            "total_stocks": 600,
+            "pct_above_sma50": 21.0,
+            "pct_above_sma200": 32.0,
+            "new_52w_highs": 5,
+            "new_52w_lows": 40,
+        }
+        with (
+            patch.object(jt, "REPORTS_DIR", reports),
+            patch("scripts.lib.tv_client.get_thai_breadth", return_value=mock_th_breadth),
+        ):
+            posture = jt.get_latest_exposure_posture(market="TH")
+
+        self.assertEqual(posture["recommendation"], "CASH_PRIORITY")
+        self.assertEqual(posture["exposure_ceiling_pct"], 15.0)
+        self.assertEqual(posture["source"], "tv_breadth_fallback")
+
 
 if __name__ == "__main__":
     unittest.main()

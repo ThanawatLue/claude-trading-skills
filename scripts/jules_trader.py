@@ -360,8 +360,57 @@ def _resolve_posture_market(path: Path, data: dict[str, Any]) -> str:
     return str(data.get("market") or meta_market or "").upper()
 
 
+def _classify_posture_from_tv_breadth(breadth: dict[str, Any], market_clean: str) -> dict[str, Any]:
+    """Derive a conservative, market-aware exposure posture from live TradingView breadth."""
+    pct_50 = float(breadth.get("pct_above_sma50") or 0.0)
+    pct_200 = float(breadth.get("pct_above_sma200") or pct_50)
+    highs = int(breadth.get("new_52w_highs") or 0)
+    lows = int(breadth.get("new_52w_lows") or 0)
+    comp_score = round((pct_50 + pct_200) / 2.0, 1)
+    details = (
+        f"TV live ({market_clean}): {pct_50:.1f}% > SMA50, {pct_200:.1f}% > SMA200, "
+        f"52W H/L {highs}/{lows}"
+    )
+
+    if pct_50 >= 50.0:
+        return {
+            "recommendation": "NORMAL",
+            "exposure_ceiling_pct": 100.0,
+            "composite_score": comp_score,
+            "source": "tv_breadth_fallback",
+            "details": details,
+        }
+    if pct_50 >= 35.0 or (pct_200 >= 50.0 and highs > lows):
+        return {
+            "recommendation": "REDUCE_ONLY",
+            "exposure_ceiling_pct": 40.0,
+            "composite_score": max(40.0, comp_score),
+            "source": "tv_breadth_fallback",
+            "details": details,
+        }
+    if pct_50 >= 25.0:
+        return {
+            "recommendation": "REDUCE_ONLY",
+            "exposure_ceiling_pct": 25.0,
+            "composite_score": comp_score,
+            "source": "tv_breadth_fallback",
+            "details": details,
+        }
+    return {
+        "recommendation": "CASH_PRIORITY",
+        "exposure_ceiling_pct": 15.0,
+        "composite_score": comp_score,
+        "source": "tv_breadth_fallback",
+        "details": details,
+    }
+
+
 def get_latest_exposure_posture(market: str = "TH") -> dict[str, Any]:
-    """Read the latest market-scoped exposure posture report with TV breadth fallback."""
+    """Read the latest fresh market-scoped exposure posture report with live TV breadth fallback.
+
+    Never returns NORMAL (75%) when posture reports are stale or missing — falls through to
+    live TradingView breadth and fails safe to CASH_PRIORITY if breadth is also unavailable.
+    """
     market_clean = market.upper()
     posture_files = sorted(REPORTS_DIR.glob("exposure_posture_*.json"), reverse=True)
     for latest_file in posture_files:
@@ -383,41 +432,37 @@ def get_latest_exposure_posture(market: str = "TH") -> dict[str, Any]:
         file_mtime = datetime.fromtimestamp(latest_file.stat().st_mtime, tz=timezone.utc)
         if (datetime.now(timezone.utc) - file_mtime).days > 3:
             logger.warning(
-                "Latest %s posture file %s is stale (>3 days old). Falling back to NORMAL (75%% ceiling).",
+                "Latest %s posture file %s is stale (>3 days old). Falling back to live TV breadth.",
                 market_clean,
                 latest_file.name,
             )
-            return {"recommendation": "NORMAL", "exposure_ceiling_pct": 75.0}
+            continue
         return data
 
-    if market_clean == "US":
-        try:
-            from scripts.lib import tv_client
+    try:
+        from scripts.lib import tv_client
 
-            breadth = tv_client.get_us_breadth(limit=1000)
-            pct_50 = breadth.get("pct_above_sma50", 50.0)
-            if pct_50 >= 45.0:
-                return {
-                    "recommendation": "NORMAL",
-                    "exposure_ceiling_pct": 100.0,
-                    "details": f"{pct_50:.1f}% > 50d SMA",
-                }
-            elif pct_50 >= 25.0:
-                return {
-                    "recommendation": "REDUCE_ONLY",
-                    "exposure_ceiling_pct": 50.0,
-                    "details": f"{pct_50:.1f}% > 50d SMA",
-                }
-            else:
-                return {
-                    "recommendation": "REDUCE_ONLY",
-                    "exposure_ceiling_pct": 20.0,
-                    "details": f"{pct_50:.1f}% > 50d SMA",
-                }
-        except Exception as e:
-            logger.debug("Failed to fetch US breadth for posture: %s", e)
+        if market_clean == "US":
+            breadth = tv_client.get_us_breadth(limit=500)
+        else:
+            breadth = tv_client.get_thai_breadth()
+        if isinstance(breadth, dict) and breadth.get("total_stocks", 0) > 0:
+            return _classify_posture_from_tv_breadth(breadth, market_clean)
+    except Exception as e:
+        logger.warning(
+            "Failed to fetch live %s TV breadth for posture fallback: %s", market_clean, e
+        )
 
-    return {"recommendation": "NORMAL", "exposure_ceiling_pct": 75.0}
+    logger.warning(
+        "No fresh %s posture file and live TV breadth unavailable. Failing safe to CASH_PRIORITY.",
+        market_clean,
+    )
+    return {
+        "recommendation": "CASH_PRIORITY",
+        "exposure_ceiling_pct": 15.0,
+        "composite_score": 25.0,
+        "stale_fallback": True,
+    }
 
 
 def get_sector_momentum_mapping() -> dict[str, float]:

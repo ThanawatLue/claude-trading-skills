@@ -1088,7 +1088,8 @@ def api_run():
         f"Starting Phase 1 parallel execution with {len(primary_tasks)} independent scanners...",
         file=sys.stderr,
     )
-    with concurrent.futures.ThreadPoolExecutor(max_workers=len(primary_tasks)) as executor:
+    # Phase 1 parallel execution bounded to protect 1 GB e2-micro GCP VM from OOM/thrashing.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(2, len(primary_tasks))) as executor:
         futures = {
             executor.submit(_run, cmd, timeout, env): cmd for cmd, timeout, env in primary_tasks
         }
@@ -1163,7 +1164,9 @@ def api_run():
             f"Starting Phase 2 parallel execution with {len(dependent_tasks)} dependent planners...",
             file=sys.stderr,
         )
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(dependent_tasks)) as executor:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=min(2, len(dependent_tasks))
+        ) as executor:
             futures = {
                 executor.submit(_run, cmd, timeout, env): cmd
                 for cmd, timeout, env in dependent_tasks
@@ -1272,9 +1275,9 @@ def api_run_stream():
         # Yield start event
         yield f"event: start\ndata: {json.dumps({'total_tasks': total_tasks})}\n\n"
 
-        # Phase 1 Parallel Execution (bounded workers to prevent CPU/memory thrashing)
+        # Phase 1 Parallel Execution (bounded workers to prevent CPU/memory thrashing on e2-micro)
         with concurrent.futures.ThreadPoolExecutor(
-            max_workers=min(4, len(primary_tasks))
+            max_workers=min(2, len(primary_tasks))
         ) as executor:
             futures = {
                 executor.submit(_run, cmd, timeout, env): cmd for cmd, timeout, env in primary_tasks

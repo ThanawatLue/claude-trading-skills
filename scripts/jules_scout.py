@@ -127,6 +127,8 @@ def get_us_screened_candidates(limit: int = 15) -> list[dict[str, Any]]:
         suggested_target = round(price + (price - suggested_stop) * 2.2, 2)
 
         sym = s["symbol"].upper().strip().replace(".BK", "")
+        is_pullback = 40.0 <= rsi <= 55.0 and sma200 > 0 and price >= sma200 and perf_3m > 0
+        source_label = "US Pullback (DIP_BUY)" if is_pullback else "US Momentum Screener"
         candidates.append(
             {
                 "symbol": sym,
@@ -134,10 +136,17 @@ def get_us_screened_candidates(limit: int = 15) -> list[dict[str, Any]]:
                 "sector": s.get("sector", "Unknown"),
                 "price": price,
                 "score": round(score, 1),
-                "source": "US Momentum Screener",
+                "source": source_label,
                 "highlights": f"RSI: {rsi:.1f} | Vol: {vol_ratio:.1f}x | 1M: {perf_1m:+.1f}% | 3M: {perf_3m:+.1f}%",
                 "suggested_stop": suggested_stop,
                 "suggested_target": suggested_target,
+                "rsi": rsi,
+                "sma50": sma50 if sma50 > 0 else None,
+                "sma200": sma200 if sma200 > 0 else None,
+                "volume": vol,
+                "avg_volume": avg_vol,
+                "perf_1m": perf_1m,
+                "perf_3m": perf_3m,
             }
         )
 
