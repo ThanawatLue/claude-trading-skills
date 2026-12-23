@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. SN** | $235.76 | **1** หุ้น | $235.76 | $225.15 (-4.5%) | $259.10 (Swing Target) | RSI: 47.7 | Vol: 1.6x | 1M: +8.8% | 3M: +39.3% |
-| **2. RELX** | $42.49 | **5** หุ้น | $212.45 | $40.58 (-4.5%) | $46.69 (Swing Target) | RSI: 61.4 | Vol: 1.3x | 1M: +9.5% | 3M: +28.3% |
-| **3. SNY** | $53.18 | **4** หุ้น | $212.72 | $50.79 (-4.5%) | $58.44 (Swing Target) | RSI: 61.6 | Vol: 1.0x | 1M: +13.6% | 3M: +27.1% |
-| **4. CVNA** | $81.02 | **3** หุ้น | $243.06 | $77.37 (-4.5%) | $89.05 (Swing Target) | RSI: 65.2 | Vol: 0.6x | 1M: +18.6% | 3M: +24.8% |
-| **5. NECPY** | $17.80 | **14** หุ้น | $249.20 | $17.00 (-4.5%) | $19.56 (Swing Target) | RSI: 66.4 | Vol: 0.3x | 1M: +35.7% | 3M: +29.8% |
-| **6. P** | $136.57 | **1** หุ้น | $136.57 | $130.42 (-4.5%) | $150.10 (Swing Target) | RSI: 66.5 | Vol: 0.8x | 1M: +32.3% | 3M: +22.9% |
+| **1. NECPY** | $17.88 | **13** หุ้น | $232.44 | $17.08 (-4.5%) | $19.64 (Swing Target) | RSI: 67.0 | Vol: 2.6x | 1M: +41.7% | 3M: +30.4% |
+| **2. DIS** | $134.72 | **1** หุ้น | $134.72 | $128.66 (-4.5%) | $148.05 (Swing Target) | RSI: 67.8 | Vol: 0.4x | 1M: +14.1% | 3M: +29.4% |
+| **3. SNY** | $53.92 | **4** หุ้น | $215.68 | $51.49 (-4.5%) | $59.27 (Swing Target) | RSI: 64.7 | Vol: 0.5x | 1M: +17.2% | 3M: +30.8% |
+| **4. CVNA** | $81.71 | **3** หุ้น | $245.13 | $78.03 (-4.5%) | $89.81 (Swing Target) | RSI: 66.2 | Vol: 0.2x | 1M: +21.1% | 3M: +28.4% |
+| **5. RELX** | $42.45 | **5** หุ้น | $212.22 | $40.53 (-4.5%) | $46.66 (Swing Target) | RSI: 61.0 | Vol: 0.6x | 1M: +11.2% | 3M: +26.1% |
+| **6. SN** | $241.79 | **1** หุ้น | $241.79 | $230.91 (-4.5%) | $265.73 (Swing Target) | RSI: 51.9 | Vol: 0.6x | 1M: +8.5% | 3M: +43.5% |
 
 ---
 
@@ -48,28 +48,28 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: SN
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SN.yaml
+# Order Template 1: NECPY
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_NECPY.yaml
 action: buy
-symbol: "SN"
+symbol: "NECPY"
 market: "US"
-shares: 1
-entry_price: 235.76
-stop_price: 225.15
-target_price: 259.10
+shares: 13
+entry_price: 17.88
+stop_price: 17.08
+target_price: 19.64
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 2: RELX
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_RELX.yaml
+# Order Template 2: DIS
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_DIS.yaml
 action: buy
-symbol: "RELX"
+symbol: "DIS"
 market: "US"
-shares: 5
-entry_price: 42.49
-stop_price: 40.58
-target_price: 46.69
+shares: 1
+entry_price: 134.72
+stop_price: 128.66
+target_price: 148.05
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
@@ -80,9 +80,9 @@ action: buy
 symbol: "SNY"
 market: "US"
 shares: 4
-entry_price: 53.18
-stop_price: 50.79
-target_price: 58.44
+entry_price: 53.92
+stop_price: 51.49
+target_price: 59.27
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
@@ -93,34 +93,34 @@ action: buy
 symbol: "CVNA"
 market: "US"
 shares: 3
-entry_price: 81.02
-stop_price: 77.37
-target_price: 89.05
+entry_price: 81.71
+stop_price: 78.03
+target_price: 89.81
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 5: NECPY
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_NECPY.yaml
+# Order Template 5: RELX
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_RELX.yaml
 action: buy
-symbol: "NECPY"
+symbol: "RELX"
 market: "US"
-shares: 14
-entry_price: 17.80
-stop_price: 17.00
-target_price: 19.56
+shares: 5
+entry_price: 42.45
+stop_price: 40.53
+target_price: 46.66
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 6: P
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_P.yaml
+# Order Template 6: SN
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SN.yaml
 action: buy
-symbol: "P"
+symbol: "SN"
 market: "US"
 shares: 1
-entry_price: 136.57
-stop_price: 130.42
-target_price: 150.10
+entry_price: 241.79
+stop_price: 230.91
+target_price: 265.73
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
