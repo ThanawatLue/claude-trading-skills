@@ -1,0 +1,19 @@
+order_id: JULES-US-20261102-EL
+action: buy
+symbol: EL
+market: US
+shares: 1
+entry_price: 109.23
+stop_price: 104.31
+target_price: 121.53
+t1_price: 116.61
+t2_price: 121.53
+max_chase_pct: 0.01
+created_at: '2026-11-02T13:10:03.250158+00:00'
+expires_at: '2026-11-02T15:00:00+00:00'
+sector: Consumer Non-Durables
+cluster: null
+target_note: 'T1: $116.61 (1.5R) | T2: $121.53 (2.5R)'
+thesis: 'Autonomous conviction buy: RSI: 66.2 | Vol: 2.4x | 1M: +14.4% | 3M: +29.6%
+  | R/R: 2.50R | Sector/Cluster: Consumer Non-Durables | Plan: Scale-out 50% at T1
+  ($116.61, 1.5R), shift stop to BE, trail runner to T2 ($121.53, 2.5R)'

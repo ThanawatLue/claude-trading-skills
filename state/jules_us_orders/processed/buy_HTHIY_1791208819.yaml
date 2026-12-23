@@ -1,0 +1,19 @@
+order_id: JULES-US-20261005-HTHIY
+action: buy
+symbol: HTHIY
+market: US
+shares: 6
+entry_price: 35.61
+stop_price: 34.01
+target_price: 39.61
+t1_price: 38.01
+t2_price: 39.61
+max_chase_pct: 0.01
+created_at: '2026-10-05T13:10:05.136350+00:00'
+expires_at: '2026-10-05T15:00:00+00:00'
+sector: Producer Manufacturing
+cluster: null
+target_note: 'T1: $38.01 (1.5R) | T2: $39.61 (2.5R)'
+thesis: 'Autonomous conviction buy: RSI: 56.5 | Vol: 2.5x | 1M: +6.4% | 3M: +23.4%
+  | R/R: 2.50R | Sector/Cluster: Producer Manufacturing | Plan: Scale-out 50% at T1
+  ($38.01, 1.5R), shift stop to BE, trail runner to T2 ($39.61, 2.5R)'

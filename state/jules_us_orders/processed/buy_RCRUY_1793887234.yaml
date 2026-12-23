@@ -1,0 +1,19 @@
+order_id: JULES-US-20261105-RCRUY
+action: buy
+symbol: RCRUY
+market: US
+shares: 7
+entry_price: 22.86
+stop_price: 21.83
+target_price: 25.44
+t1_price: 24.41
+t2_price: 25.44
+max_chase_pct: 0.01
+created_at: '2026-11-05T13:10:06.009640+00:00'
+expires_at: '2026-11-05T15:00:00+00:00'
+sector: Technology Services
+cluster: null
+target_note: 'T1: $24.41 (1.5R) | T2: $25.44 (2.5R)'
+thesis: 'Autonomous conviction buy: RSI: 49.4 | Vol: 3.2x | 1M: +7.2% | 3M: +41.1%
+  | R/R: 2.50R | Sector/Cluster: Technology Services | Plan: Scale-out 50% at T1 ($24.41,
+  1.5R), shift stop to BE, trail runner to T2 ($25.44, 2.5R)'

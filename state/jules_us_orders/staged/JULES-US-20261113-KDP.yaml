@@ -1,0 +1,76 @@
+order_id: JULES-US-20261113-KDP
+action: buy
+symbol: KDP
+market: US
+shares: 4
+entry_price: 35.42
+stop_price: 33.83
+target_price: 39.4
+t1_price: 37.81
+t2_price: 39.4
+max_chase_pct: 0.01
+created_at: '2026-11-13T13:10:05.443420+00:00'
+expires_at: '2026-11-13T15:00:00+00:00'
+sector: Consumer Non-Durables
+cluster: null
+target_note: 'T1: $37.81 (1.5R) | T2: $39.40 (2.5R)'
+thesis: 'Autonomous conviction buy: RSI: 51.7 | Vol: 1.5x | 1M: +7.1% | 3M: +13.3%
+  | R/R: 2.50R | Sector/Cluster: Consumer Non-Durables | Plan: Scale-out 50% at T1
+  ($37.81, 1.5R), shift stop to BE, trail runner to T2 ($39.40, 2.5R)'
+decision_trace:
+  version: dynamic-v1
+  decision: open
+  symbol: KDP
+  market: US
+  source_skill: US Momentum Screener
+  predicted_probability: 0.56
+  features:
+    price: null
+    rsi: null
+    rsi_weekly: null
+    sma20: null
+    sma50: null
+    sma200: null
+    perf_1m: null
+    perf_3m: null
+    volume: null
+    avg_volume: null
+    volume_ratio: null
+    sma50_distance_pct: null
+    sma20_gap_pct: null
+    sma200_distance_pct: null
+    plan_risk_pct: null
+    plan_reward_pct: null
+    plan_reward_r: null
+    reversal_score: null
+    support_score: null
+    pullback_score: null
+    trend_score: null
+    confirmation_score: null
+  history:
+    closed_count: 0
+    wins: 0
+    losses: 0
+    sum_realized_r: 0.0
+    avg_loss_r: -1.0
+    posterior_win_rate: 0.5
+    posterior_avg_r: 0.0
+    cooldown_active: false
+  execution:
+    entry: 35.42
+    stop: 33.83
+    target: 39.4
+    gross_reward_r: 2.5031
+    round_trip_cost_r: 0.0
+    net_reward_r: 2.5031
+  components:
+    raw_score: 98.8
+    predicted_probability: 0.56
+    confirmation_adjustment: 0.0
+    behavior_adjustment: 0.0
+    gross_reward_r: 2.5031
+    expected_net_r: 0.7516
+    decision_score: 102.5579
+  gates:
+    failed: []
+    passed: true
