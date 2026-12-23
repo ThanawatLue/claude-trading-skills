@@ -14,12 +14,14 @@ def test_gcp_jobs_use_project_writable_lock_directory():
     # The VM runs cron in UTC and this cron implementation does not reliably
     # apply CRON_TZ, so the intended Bangkok schedule is encoded explicitly.
     assert "CRON_TZ=UTC" in cron_script
-    assert 'CRON_TH_HOURLY="0 3-10 * * 1-5' in cron_script
+    # Heavy market scans moved off the 1 GB e2-micro VM to GitHub Actions.
+    assert 'CRON_TH_HOURLY="' not in cron_script
+    assert 'CRON_US_SCAN="' not in cron_script
+    assert "scheduled-market-scan.yml" in cron_script
+    assert r"/api\/run\?market=(TH|US)/ { next }" in cron_script
     assert 'CRON_TH_MARKS="30 3-10 * * 1-5' in cron_script
-    assert 'CRON_US_SCAN="30 13 * * 1-5' in cron_script
     assert 'CRON_US_PIPE="0 14 * * 1-5' in cron_script
     assert 'CRON_US_MARKS="30 14 * * 1-5' in cron_script
-    assert 'CRON_TH_HOURLY="0 10-17 * * 1-5' not in cron_script
     assert "CRON_TH_MORN=" not in cron_script
     assert "CRON_TH_PIPE_MORN=" not in cron_script
     assert 'sudo systemctl enable --now "$service"' in cron_script

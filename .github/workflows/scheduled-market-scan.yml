@@ -1,0 +1,135 @@
+name: Scheduled Market Scan
+
+on:
+  schedule:
+    # TH market hours (10:00, 13:00, 16:00 ICT -> 03:00, 06:00, 09:00 UTC Mon-Fri)
+    - cron: "0 3,6,9 * * 1-5"
+    # US market hours (20:30, 23:30, 03:30 ICT -> 13:30, 16:30, 20:30 UTC Mon-Fri)
+    - cron: "30 13,16,20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "Market to scan and ingest to GCP VM"
+        required: true
+        type: choice
+        default: US
+        options:
+          - US
+          - TH
+          - BOTH
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      markets: ${{ steps.resolve.outputs.markets }}
+    steps:
+      - name: Resolve target markets
+        id: resolve
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if [ "${{ github.event.schedule }}" = "0 3,6,9 * * 1-5" ]; then
+              echo 'markets=["TH"]' >> "$GITHUB_OUTPUT"
+            else
+              echo 'markets=["US"]' >> "$GITHUB_OUTPUT"
+            fi
+          else
+            case "${{ inputs.market }}" in
+              BOTH) echo 'markets=["TH","US"]' >> "$GITHUB_OUTPUT" ;;
+              TH) echo 'markets=["TH"]' >> "$GITHUB_OUTPUT" ;;
+              *) echo 'markets=["US"]' >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+
+  scan:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        market: ${{ fromJSON(needs.plan.outputs.markets) }}
+    concurrency:
+      group: scheduled-market-scan-${{ matrix.market }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run ${{ matrix.market }} market scan
+        env:
+          PYTHONUTF8: "1"
+          PYTHONUNBUFFERED: "1"
+        run: |
+          uv run --frozen python scripts/run_market_scan.py scan \
+            --market "${{ matrix.market }}" \
+            --out "/tmp/scan_bundle_${{ matrix.market }}" \
+            --max-workers 4
+          tar -czf "scan_bundle_${{ matrix.market }}.tar.gz" -C "/tmp/scan_bundle_${{ matrix.market }}" .
+          ls -lh "scan_bundle_${{ matrix.market }}.tar.gz"
+
+      - name: Copy scan bundle to GCP VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.GCP_HOST }}
+          username: ${{ secrets.GCP_USERNAME }}
+          key: ${{ secrets.GCP_SSH_KEY }}
+          source: "scan_bundle_${{ matrix.market }}.tar.gz"
+          target: "/tmp/"
+
+      - name: Ingest scan bundle on GCP VM
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.GCP_HOST }}
+          username: ${{ secrets.GCP_USERNAME }}
+          key: ${{ secrets.GCP_SSH_KEY }}
+          script_stop: true
+          script: | # pragma: allowlist secret
+            set -euo pipefail
+            export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+
+            MKT='${{ matrix.market }}'
+            BUNDLE_TAR="/tmp/scan_bundle_${MKT}.tar.gz"
+            BUNDLE_DIR="/tmp/scan_bundle_${MKT}"
+            PROJECT_DIR_INPUT='${{ secrets.GCP_PROJECT_DIR }}'
+
+            PROJECT_DIR="${PROJECT_DIR_INPUT:-}"
+            if [ -z "$PROJECT_DIR" ]; then
+              for candidate in "$HOME/tong_trading" "$HOME/claude-trading-skills-1" "$HOME/claude-trading-skills"; do
+                if [ -d "$candidate/.git" ]; then
+                  PROJECT_DIR="$candidate"
+                  break
+                fi
+              done
+            fi
+            if [ -z "$PROJECT_DIR" ]; then
+              PROJECT_DIR="$HOME/claude-trading-skills-1"
+            fi
+
+            trap 'rm -rf "$BUNDLE_DIR" "$BUNDLE_TAR"' EXIT
+            rm -rf "$BUNDLE_DIR"
+            mkdir -p "$BUNDLE_DIR"
+            tar -xzf "$BUNDLE_TAR" -C "$BUNDLE_DIR"
+
+            cd "$PROJECT_DIR"
+            PYTHONUTF8=1 "$PROJECT_DIR/.venv/bin/python" scripts/run_market_scan.py ingest \
+              --bundle "$BUNDLE_DIR" \
+              --market "$MKT"
+
+            # Refresh Jules mission & order staging right after fresh scan data lands.
+            bash scripts/run_gcp_morning_scout.sh "$MKT" || true
+            bash scripts/run_gcp_auto_decision.sh "$MKT" || true
+
+            # Refresh open paper trade marks against latest prices.
+            curl -fsS -X POST --max-time 300 "http://127.0.0.1:80/api/paper/update_marks" || true

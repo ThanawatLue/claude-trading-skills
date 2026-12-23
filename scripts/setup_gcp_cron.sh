@@ -1,5 +1,6 @@
 #!/bin/bash
-# Install cron jobs on a GCP VM for automated market scans and signal maintenance.
+# Install lightweight cron jobs on a GCP VM (e2-micro).
+# Heavy US/TH market scans run on GitHub Actions (.github/workflows/scheduled-market-scan.yml).
 
 set -euo pipefail
 
@@ -7,28 +8,23 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 echo "=== TRADING INTELLIGENCE AUTOMATION SETUP ==="
-echo "This script configures crontab jobs on this GCP VM."
-echo "It runs hourly dashboard scans and paper mark updates. The scan endpoint also runs the signal ledger / auto-paper follow-up."
+echo "This script configures lightweight crontab jobs on this GCP VM (e2-micro)."
+echo "Heavy US/TH market scans run on GitHub Actions (.github/workflows/scheduled-market-scan.yml)."
 echo "Cron schedule is encoded in UTC for Bangkok market hours because this VM runs UTC."
 echo "================================================"
 
-# Dashboard scan jobs. GCP exposes the managed dashboard on localhost:80 by default.
+# Local dashboard endpoint for lightweight mark updates.
 DASHBOARD_LOCAL_URL="${DASHBOARD_LOCAL_URL:-http://127.0.0.1:80}"
 LOCK_DIR="$PROJECT_ROOT/state/locks"
 mkdir -p "$LOCK_DIR"
-SCAN_TH_CMD="cd \"$PROJECT_ROOT\" && mkdir -p logs \"$LOCK_DIR\" && flock -n \"$LOCK_DIR/tong_trading_scan_TH.lock\" timeout 45m bash -c 'curl -fsS --max-time 2640 \"$DASHBOARD_LOCAL_URL/api/run?market=TH\" && bash scripts/run_gcp_auto_decision.sh TH' >> \"$PROJECT_ROOT/logs/gcp_scan_TH.log\" 2>&1"
-SCAN_US_CMD="cd \"$PROJECT_ROOT\" && mkdir -p logs \"$LOCK_DIR\" && flock -n \"$LOCK_DIR/tong_trading_scan_US.lock\" timeout 45m bash -c 'curl -fsS --max-time 2640 \"$DASHBOARD_LOCAL_URL/api/run?market=US\" && bash scripts/run_gcp_auto_decision.sh US' >> \"$PROJECT_ROOT/logs/gcp_scan_US.log\" 2>&1"
-# The VM runs Etc/UTC and the installed cron implementation has not applied
+# The VM runs cron in UTC and the installed cron implementation has not applied
 # CRON_TZ consistently. Encode the intended Bangkok times explicitly:
-# TH 10:00-17:00 ICT -> 03:00-10:00 UTC
-# US 20:30/21:00/21:30 ICT -> 13:30/14:00/14:30 UTC
-CRON_TH_HOURLY="0 3-10 * * 1-5 $SCAN_TH_CMD"
-CRON_US_SCAN="30 13 * * 1-5 $SCAN_US_CMD"
-
-# The TH scan endpoint already invokes the signal pipeline after each scan.
+# TH 10:30-17:30 ICT -> 03:30-10:30 UTC
+# US 21:00/21:30 ICT -> 14:00/14:30 UTC
+# Heavy /api/run?market=(TH|US) scans moved to GitHub Actions to keep e2-micro responsive.
 CRON_US_PIPE="0 14 * * 1-5 cd \"$PROJECT_ROOT\" && bash scripts/run_gcp_daily_pipeline.sh US"
 
-# Mark updates refresh open paper positions after each hourly scan.
+# Mark updates refresh open paper positions regularly.
 MARKS_CMD="cd \"$PROJECT_ROOT\" && mkdir -p logs && curl -fsS -X POST --max-time 600 \"$DASHBOARD_LOCAL_URL/api/paper/update_marks\" >> \"$PROJECT_ROOT/logs/gcp_paper_marks.log\" 2>&1"
 CRON_TH_MARKS="30 3-10 * * 1-5 $MARKS_CMD"
 CRON_US_MARKS="30 14 * * 1-5 $MARKS_CMD"
@@ -92,7 +88,8 @@ ensure_cron_service() {
 
 crontab -l > "$CURRENT_CRON" 2>/dev/null || true
 
-# Replace the managed block and remove older unmanaged versions of these jobs.
+# Replace the managed block and remove older unmanaged versions of these jobs
+# (including legacy heavy /api/run?market=TH|US scans moved to GitHub Actions).
 awk '
     $0 == "# BEGIN TONG_TRADING_AUTOMATION" { skip = 1; next }
     $0 == "# END TONG_TRADING_AUTOMATION" { skip = 0; next }
@@ -117,12 +114,9 @@ awk '
     echo ""
     echo "# BEGIN TONG_TRADING_AUTOMATION"
     echo "CRON_TZ=UTC"
-    echo "# Automated Trading Intelligence Scans (TH Market)"
-    echo "$CRON_TH_HOURLY"
+    echo "# Heavy US/TH market scans run on GitHub Actions (.github/workflows/scheduled-market-scan.yml)"
     echo "# Automated Paper Mark Updates (TH Market)"
     echo "$CRON_TH_MARKS"
-    echo "# Automated Trading Intelligence Scans (US Market)"
-    echo "$CRON_US_SCAN"
     echo "# Automated Signal Ledger / Auto-paper Pipeline (US Market)"
     echo "$CRON_US_PIPE"
     echo "# Automated Paper Mark Updates (US Market)"
