@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. NECPY** | $17.83 | **14** หุ้น | $249.62 | $17.03 (-4.5%) | $19.59 (Swing Target) | RSI: 66.6 | Vol: 3.6x | 1M: +41.3% | 3M: +30.1% |
-| **2. UNVGY** | $9.81 | **25** หุ้น | $245.25 | $9.37 (-4.5%) | $10.78 (Swing Target) | RSI: 62.8 | Vol: 1.8x | 1M: +7.6% | 3M: +19.1% |
-| **3. SNY** | $53.81 | **4** หุ้น | $215.24 | $51.39 (-4.5%) | $59.13 (Swing Target) | RSI: 64.3 | Vol: 0.8x | 1M: +17.0% | 3M: +30.5% |
-| **4. CVNA** | $81.49 | **3** หุ้น | $244.47 | $77.82 (-4.5%) | $89.56 (Swing Target) | RSI: 65.9 | Vol: 0.5x | 1M: +20.7% | 3M: +28.0% |
-| **5. P** | $139.19 | **1** หุ้น | $139.19 | $132.93 (-4.5%) | $152.96 (Swing Target) | RSI: 67.9 | Vol: 0.6x | 1M: +25.4% | 3M: +22.2% |
-| **6. SN** | $244.66 | **1** หุ้น | $244.66 | $233.65 (-4.5%) | $268.88 (Swing Target) | RSI: 53.7 | Vol: 1.0x | 1M: +9.8% | 3M: +45.2% |
+| **1. CVNA** | $80.65 | **3** หุ้น | $241.95 | $77.02 (-4.5%) | $88.64 (Swing Target) | RSI: 63.3 | Vol: 0.3x | 1M: +19.7% | 3M: +25.8% |
+| **2. RKT** | $15.64 | **15** หุ้น | $234.60 | $14.94 (-4.5%) | $17.18 (Swing Target) | RSI: 57.8 | Vol: 0.4x | 1M: +12.5% | 3M: +30.6% |
+| **3. CCL** | $30.51 | **8** หุ้น | $244.08 | $29.14 (-4.5%) | $33.52 (Swing Target) | RSI: 57.7 | Vol: 0.3x | 1M: +10.4% | 3M: +38.9% |
+| **4. RBRK** | $142.82 | **1** หุ้น | $142.82 | $136.39 (-4.5%) | $156.97 (Swing Target) | RSI: 66.0 | Vol: 0.3x | 1M: +28.1% | 3M: +26.5% |
+| **5. SN** | $245.93 | **1** หุ้น | $245.93 | $234.86 (-4.5%) | $270.28 (Swing Target) | RSI: 54.5 | Vol: 0.4x | 1M: +9.8% | 3M: +40.2% |
+| **6. RELX** | $42.88 | **5** หุ้น | $214.40 | $40.95 (-4.5%) | $47.13 (Swing Target) | RSI: 63.5 | Vol: 0.3x | 1M: +9.6% | 3M: +28.0% |
 
 ---
 
@@ -48,79 +48,79 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: NECPY
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_NECPY.yaml
-action: buy
-symbol: "NECPY"
-market: "US"
-shares: 14
-entry_price: 17.83
-stop_price: 17.03
-target_price: 19.59
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 2: UNVGY
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_UNVGY.yaml
-action: buy
-symbol: "UNVGY"
-market: "US"
-shares: 25
-entry_price: 9.81
-stop_price: 9.37
-target_price: 10.78
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 3: SNY
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SNY.yaml
-action: buy
-symbol: "SNY"
-market: "US"
-shares: 4
-entry_price: 53.81
-stop_price: 51.39
-target_price: 59.13
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 4: CVNA
+# Order Template 1: CVNA
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_CVNA.yaml
 action: buy
 symbol: "CVNA"
 market: "US"
 shares: 3
-entry_price: 81.49
-stop_price: 77.82
-target_price: 89.56
+entry_price: 80.65
+stop_price: 77.02
+target_price: 88.64
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 5: P
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_P.yaml
+# Order Template 2: RKT
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_RKT.yaml
 action: buy
-symbol: "P"
+symbol: "RKT"
+market: "US"
+shares: 15
+entry_price: 15.64
+stop_price: 14.94
+target_price: 17.18
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 3: CCL
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_CCL.yaml
+action: buy
+symbol: "CCL"
+market: "US"
+shares: 8
+entry_price: 30.51
+stop_price: 29.14
+target_price: 33.52
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 4: RBRK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_RBRK.yaml
+action: buy
+symbol: "RBRK"
 market: "US"
 shares: 1
-entry_price: 139.19
-stop_price: 132.93
-target_price: 152.96
+entry_price: 142.82
+stop_price: 136.39
+target_price: 156.97
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 6: SN
+# Order Template 5: SN
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SN.yaml
 action: buy
 symbol: "SN"
 market: "US"
 shares: 1
-entry_price: 244.66
-stop_price: 233.65
-target_price: 268.88
+entry_price: 245.93
+stop_price: 234.86
+target_price: 270.28
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 6: RELX
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_RELX.yaml
+action: buy
+symbol: "RELX"
+market: "US"
+shares: 5
+entry_price: 42.88
+stop_price: 40.95
+target_price: 47.13
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
