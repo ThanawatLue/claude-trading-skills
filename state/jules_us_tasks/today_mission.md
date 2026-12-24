@@ -1,5 +1,5 @@
 # 🎯 Jules AI Fund (US): Daily Mission & Research Briefing
-**วันที่:** 2026-12-23 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** $1,000.00 USD
+**วันที่:** 2026-12-24 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** $1,000.00 USD
 
 ---
 
@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. NECPY** | $17.88 | **13** หุ้น | $232.44 | $17.08 (-4.5%) | $19.64 (Swing Target) | RSI: 67.0 | Vol: 2.6x | 1M: +41.7% | 3M: +30.4% |
-| **2. DIS** | $134.72 | **1** หุ้น | $134.72 | $128.66 (-4.5%) | $148.05 (Swing Target) | RSI: 67.8 | Vol: 0.4x | 1M: +14.1% | 3M: +29.4% |
-| **3. SNY** | $53.92 | **4** หุ้น | $215.68 | $51.49 (-4.5%) | $59.27 (Swing Target) | RSI: 64.7 | Vol: 0.5x | 1M: +17.2% | 3M: +30.8% |
-| **4. CVNA** | $81.71 | **3** หุ้น | $245.13 | $78.03 (-4.5%) | $89.81 (Swing Target) | RSI: 66.2 | Vol: 0.2x | 1M: +21.1% | 3M: +28.4% |
-| **5. RELX** | $42.45 | **5** หุ้น | $212.22 | $40.53 (-4.5%) | $46.66 (Swing Target) | RSI: 61.0 | Vol: 0.6x | 1M: +11.2% | 3M: +26.1% |
-| **6. SN** | $241.79 | **1** หุ้น | $241.79 | $230.91 (-4.5%) | $265.73 (Swing Target) | RSI: 51.9 | Vol: 0.6x | 1M: +8.5% | 3M: +43.5% |
+| **1. NECPY** | $17.83 | **14** หุ้น | $249.62 | $17.03 (-4.5%) | $19.59 (Swing Target) | RSI: 66.6 | Vol: 3.6x | 1M: +41.3% | 3M: +30.1% |
+| **2. UNVGY** | $9.81 | **25** หุ้น | $245.25 | $9.37 (-4.5%) | $10.78 (Swing Target) | RSI: 62.8 | Vol: 1.8x | 1M: +7.6% | 3M: +19.1% |
+| **3. SNY** | $53.81 | **4** หุ้น | $215.24 | $51.39 (-4.5%) | $59.13 (Swing Target) | RSI: 64.3 | Vol: 0.8x | 1M: +17.0% | 3M: +30.5% |
+| **4. CVNA** | $81.49 | **3** หุ้น | $244.47 | $77.82 (-4.5%) | $89.56 (Swing Target) | RSI: 65.9 | Vol: 0.5x | 1M: +20.7% | 3M: +28.0% |
+| **5. P** | $139.19 | **1** หุ้น | $139.19 | $132.93 (-4.5%) | $152.96 (Swing Target) | RSI: 67.9 | Vol: 0.6x | 1M: +25.4% | 3M: +22.2% |
+| **6. SN** | $244.66 | **1** หุ้น | $244.66 | $233.65 (-4.5%) | $268.88 (Swing Target) | RSI: 53.7 | Vol: 1.0x | 1M: +9.8% | 3M: +45.2% |
 
 ---
 
@@ -53,23 +53,23 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 action: buy
 symbol: "NECPY"
 market: "US"
-shares: 13
-entry_price: 17.88
-stop_price: 17.08
-target_price: 19.64
+shares: 14
+entry_price: 17.83
+stop_price: 17.03
+target_price: 19.59
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 2: DIS
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_DIS.yaml
+# Order Template 2: UNVGY
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_UNVGY.yaml
 action: buy
-symbol: "DIS"
+symbol: "UNVGY"
 market: "US"
-shares: 1
-entry_price: 134.72
-stop_price: 128.66
-target_price: 148.05
+shares: 25
+entry_price: 9.81
+stop_price: 9.37
+target_price: 10.78
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
@@ -80,9 +80,9 @@ action: buy
 symbol: "SNY"
 market: "US"
 shares: 4
-entry_price: 53.92
-stop_price: 51.49
-target_price: 59.27
+entry_price: 53.81
+stop_price: 51.39
+target_price: 59.13
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
@@ -93,22 +93,22 @@ action: buy
 symbol: "CVNA"
 market: "US"
 shares: 3
-entry_price: 81.71
-stop_price: 78.03
-target_price: 89.81
+entry_price: 81.49
+stop_price: 77.82
+target_price: 89.56
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 5: RELX
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_RELX.yaml
+# Order Template 5: P
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_P.yaml
 action: buy
-symbol: "RELX"
+symbol: "P"
 market: "US"
-shares: 5
-entry_price: 42.45
-stop_price: 40.53
-target_price: 46.66
+shares: 1
+entry_price: 139.19
+stop_price: 132.93
+target_price: 152.96
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
@@ -119,8 +119,8 @@ action: buy
 symbol: "SN"
 market: "US"
 shares: 1
-entry_price: 241.79
-stop_price: 230.91
-target_price: 265.73
+entry_price: 244.66
+stop_price: 233.65
+target_price: 268.88
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
