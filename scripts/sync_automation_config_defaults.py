@@ -25,6 +25,7 @@ DEFAULT_STATE = PROJECT_ROOT / "state" / "automation_config.yaml"
 # Dot-paths refreshed from template on every sync (state cannot pin stale values).
 FORCE_TEMPLATE_PATHS = (
     "paper_exit_rules",
+    "auto_paper.market_overrides",
     "auto_paper.fingerprint_block",
     "auto_paper.fingerprint_min_closed",
     "auto_paper.fingerprint_min_win_rate",

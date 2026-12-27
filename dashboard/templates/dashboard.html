@@ -530,6 +530,57 @@
     <div class="metric signal-kpi"><b>Postmortems</b><span id="srPostmortems">--</span></div>
   </div>
 
+  <!-- Portfolio vs Benchmark (SET Index / SPY) & Signal Ledger Replay -->
+  <div class="card decision-analytics-card" id="benchmarkPerformancePanel" style="margin-bottom:16px">
+    <div class="section-title analytics-section-title">
+      <span id="benchCardTitle">Portfolio vs Benchmark (SET Index / SPY)</span>
+      <span class="analytics-status" id="benchStatusBadge">Loading...</span>
+      <button class="guide-btn" type="button" onclick="loadPerformanceBenchmark(); loadStrategyReplay();">Refresh</button>
+    </div>
+    <div id="benchSummaryNote" class="signal-note">กำลังเทียบผลตอบแทนพอร์ตกับดัชนีตลาด...</div>
+
+    <div class="analytics-kpi-grid" style="margin-bottom:12px">
+      <div class="metric signal-kpi"><b>Portfolio Return</b><span id="benchPortRet">--</span></div>
+      <div class="metric signal-kpi"><b id="benchIdxLabel">Benchmark</b><span id="benchIdxRet">--</span></div>
+      <div class="metric signal-kpi"><b>Alpha (ชนะ/แพ้ตลาด)</b><span id="benchAlpha">--</span></div>
+      <div class="metric signal-kpi"><b>Max Drawdown (พอร์ต / ตลาด)</b><span id="benchMaxDd">--</span></div>
+    </div>
+
+    <div id="benchPortfolioSplits" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;font-size:.82rem"></div>
+
+    <div id="benchmarkEquityChart" style="width:100%;height:260px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg2)">
+      <div style="padding:32px;text-align:center;color:var(--muted);font-size:.85rem">⏳ กำลังโหลดกราฟเทียบดัชนีตลาด…</div>
+    </div>
+
+    <div style="margin-top:18px">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+        <div class="analytics-subtitle" style="margin:0">Strategy Replay Backtest (จำลองย้อนหลังบน Signal Ledger หลังหักค่าคอมจริง)</div>
+        <div style="display:inline-flex;gap:4px">
+          <button class="guide-btn replay-horizon-btn" data-replay-h="5" type="button" onclick="switchReplayHorizon(5)" style="padding:3px 10px;border-radius:6px">5D</button>
+          <button class="guide-btn replay-horizon-btn active" data-replay-h="20" type="button" onclick="switchReplayHorizon(20)" style="padding:3px 10px;border-radius:6px">20D</button>
+          <button class="guide-btn replay-horizon-btn" data-replay-h="60" type="button" onclick="switchReplayHorizon(60)" style="padding:3px 10px;border-radius:6px">60D</button>
+        </div>
+      </div>
+      <div class="analytics-table-wrap">
+        <table class="signal-table analytics-table">
+          <thead>
+            <tr>
+              <th>โปรไฟล์ / กลยุทธ์</th>
+              <th>Trades</th>
+              <th>Win Rate</th>
+              <th>Expectancy (R)</th>
+              <th>Profit Factor</th>
+              <th>Compounded %</th>
+              <th>Max DD %</th>
+            </tr>
+          </thead>
+          <tbody id="replayProfileRows"><tr><td colspan="7">กำลังคำนวณ Replay...</td></tr></tbody>
+        </table>
+      </div>
+      <div id="replayBySourceWrap" style="margin-top:10px"></div>
+    </div>
+  </div>
+
   <div class="card decision-analytics-card" id="decisionAnalyticsPanel">
     <div class="section-title analytics-section-title">
       <span>Decision Quality Analytics</span>
@@ -1121,6 +1172,7 @@
 
 <script src="{{ url_for('static', filename='js/legends.js') }}"></script>
 <script src="{{ url_for('static', filename='js/valuation.js') }}"></script>
+<script src="{{ url_for('static', filename='js/performance.js') }}"></script>
 <script src="{{ url_for('static', filename='js/workspace.js') }}"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>

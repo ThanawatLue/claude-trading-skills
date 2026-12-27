@@ -700,7 +700,7 @@ def evaluate_and_select_trade(
             logger.info("Candidate %s rejected: sector %s already active in portfolio", sym, sector)
             continue
 
-        # SET Spread Friction Gate: Reject extreme penny friction (>1.5% per tick)
+        # SET Spread Friction & Liquidity Gates
         if market_clean == "TH":
             tick_val = float(set_tick_size(entry_tick))
             tick_spread_pct = (tick_val / entry_tick) * 100.0
@@ -711,9 +711,45 @@ def evaluate_and_select_trade(
                     tick_spread_pct,
                 )
                 continue
+            cand_avg_vol = cand.get("avg_volume")
+            if cand_avg_vol is not None:
+                try:
+                    adtv = float(cand_avg_vol) * entry_tick
+                    if 0 < adtv < MIN_ADTV_THB:
+                        msg = f"{sym} (ADTV ฿{adtv / 1e6:.1f}M < ฿{MIN_ADTV_THB / 1e6:.0f}M liquidity floor)"
+                        logger.info("Candidate %s rejected: %s", sym, msg)
+                        rejection_reasons.append(msg)
+                        continue
+                except (TypeError, ValueError):
+                    pass
+        else:
+            # US Exchange Quality Gate: reject OTC / 5-letter foreign ADR tickers (e.g. HTHIY, RCRUY)
+            board = str(cand.get("board") or "").strip().upper()
+            if board and board not in {"NYSE", "NASDAQ", "AMEX", "ARCA", "BATS", "US"}:
+                msg = f"{sym} (non-major exchange {board})"
+                logger.info("Candidate %s rejected: %s", sym, msg)
+                rejection_reasons.append(msg)
+                continue
+            if not board and len(sym) == 5 and sym.endswith(("Y", "F")):
+                msg = f"{sym} (OTC foreign ADR ticker excluded)"
+                logger.info("Candidate %s rejected: %s", sym, msg)
+                rejection_reasons.append(msg)
+                continue
 
-        # Stop Width Sanity Gate: For DIP_BUY near support, allow 3.0% floor; for momentum breakouts, enforce 4.5% floor
-        min_stop_floor = 3.0 if (market_clean == "TH" and is_dip) else 4.5
+        # Stop Width Sanity Gate (postmortem-calibrated):
+        # - TH DIP_BUY: 4.0% floor (avoids -3.1% noise whipouts like VIH.BK/SMT.BK)
+        # - TH Momentum: 5.0% floor (avoids -3.8% whipouts like RCL.BK)
+        # - US Swing: 5.5% floor, 8.0% max (avoids -4.5% whipouts on SHOP/ANET/HPE)
+        if market_clean == "US":
+            min_stop_floor = 5.5
+            max_stop_cap = 8.0
+        elif is_dip:
+            min_stop_floor = 4.0
+            max_stop_cap = 7.5
+        else:
+            min_stop_floor = 5.0
+            max_stop_cap = 7.5
+
         raw_stop_pct = ((entry_tick - stop_tick) / entry_tick) * 100.0
         if raw_stop_pct < min_stop_floor:
             # Clamp stop to floor to prevent intraday noise whipouts & fee drag
@@ -729,23 +765,31 @@ def evaluate_and_select_trade(
             risk_dist = entry_tick - stop_tick
             stop_pct = raw_stop_pct
 
-        if stop_pct > 7.5:
-            logger.info("Candidate %s rejected: stop width %.1f%% exceeds 7.5%% max", sym, stop_pct)
+        if stop_pct > max_stop_cap:
+            logger.info(
+                "Candidate %s rejected: stop width %.1f%% exceeds %.1f%% max",
+                sym,
+                stop_pct,
+                max_stop_cap,
+            )
             continue
 
-        # Target Calculation: For TH DIP_BUY, tactical 1.5R swing target; for US/momentum, T1=1.5R, T2=2.5R
+        # Target Calculation:
+        # - TH DIP_BUY: tactical 1.5R swing target (matches +1.20R live winners RJH/ASEFA)
+        # - TH Momentum: realistic 1.8R SET target (avoids unreachable +11% stalls like BANPU/KCE)
+        # - US Swing: T1=1.5R, T2=2.2R
         if market_clean == "TH" and is_dip:
             t1_price = round_to_set_tick(entry_tick + (risk_dist * 1.5), "down")
             final_target = round_to_set_tick(max(t1_price, target_tick), "down")
             t2_price = final_target
-        elif market_clean == "US":
-            t1_price = round(entry_tick + (risk_dist * 1.5), 2)
-            t2_price = round(entry_tick + (risk_dist * 2.5), 2)
-            final_target = max(t2_price, target_tick)
-        else:
+        elif market_clean == "TH":
             t1_price = round_to_set_tick(entry_tick + (risk_dist * 1.5), "down")
-            t2_price = round_to_set_tick(entry_tick + (risk_dist * 2.5), "down")
-            final_target = round_to_set_tick(max(t2_price, target_tick), "down")
+            t2_price = round_to_set_tick(entry_tick + (risk_dist * 1.8), "down")
+            final_target = t2_price
+        else:
+            t1_price = round(entry_tick + (risk_dist * 1.5), 2)
+            t2_price = round(entry_tick + (risk_dist * 2.2), 2)
+            final_target = max(t2_price, target_tick)
 
         reward_dist = final_target - entry_tick
         rr_ratio = reward_dist / risk_dist if risk_dist > 0 else 0.0
@@ -906,6 +950,7 @@ def evaluate_and_select_trade(
             if trace and "components" in trace and "decision_score" in trace["components"]
             else final_score
         )
+        t2_r = round((final_target - entry_tick) / risk_dist, 2) if risk_dist > 0 else 2.0
         scored_candidates.append(
             {
                 "candidate": cand,
@@ -925,7 +970,7 @@ def evaluate_and_select_trade(
                 "est_cost": est_cost,
                 "sector": sector,
                 "cluster": cluster,
-                "target_note": f"T1: {curr_sym}{t1_price:.2f} (1.5R) | T2: {curr_sym}{t2_price:.2f} (2.5R)",
+                "target_note": f"T1: {curr_sym}{t1_price:.2f} (1.5R) | T2: {curr_sym}{final_target:.2f} ({t2_r:.1f}R)",
             }
         )
 

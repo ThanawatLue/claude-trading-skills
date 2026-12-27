@@ -50,6 +50,7 @@ sys.path.insert(0, os.path.join(BASE_DIR, "skills", "paper-trade-simulator", "sc
 from paper_trade import VALID_EMOTIONS  # noqa: E402
 
 from dashboard.services.analytics_service import build_decision_analytics  # noqa: E402
+from dashboard.services.benchmark_service import build_benchmark_analytics  # noqa: E402
 from dashboard.services.dual_check_service import rank_candidates  # noqa: E402
 from dashboard.services.market_data import (  # noqa: E402
     annotate_snapshot,
@@ -2082,7 +2083,9 @@ def api_signal_results():
             pipeline_config = run_daily_signal_pipeline.load_config(
                 Path(BASE_DIR) / "state" / "automation_config.yaml"
             )
-            paper_config = pipeline_config.get("auto_paper") or {}
+            paper_config = run_daily_signal_pipeline.resolve_market_auto_paper_config(
+                pipeline_config, market
+            )
             fee_model = paper_config.get("fee_model") or {}
             transaction_cost_bps = effective_transaction_cost_bps(fee_model)
             auto_enabled = bool(paper_config.get("enabled", True))
@@ -2112,6 +2115,7 @@ def api_signal_results():
                 default_stop_pct=float(paper_config.get("default_stop_pct", 8.0)),
                 target_r=float(paper_config.get("target_r", 2.0)),
                 transaction_cost_bps=transaction_cost_bps,
+                fee_model=fee_model,
                 account_size=(
                     float(paper_config["account_size"])
                     if paper_config.get("account_size")
@@ -2266,6 +2270,64 @@ def api_decision_analytics():
             "analytics": analytics,
         }
         return jsonify(_clean_nan(payload))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/benchmark")
+def api_analytics_benchmark():
+    """Portfolio equity curve vs market benchmark (^SET.BK for TH, SPY for US)."""
+    market = normalize_market(request.args.get("market", "TH"))
+    try:
+        payload = build_benchmark_analytics(DB_PATH, market=market)
+        return jsonify(_clean_nan(payload))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/analytics/replay")
+def api_analytics_replay():
+    """Read-only Signal Ledger replay backtest & strategy profile comparison."""
+    from scripts.replay_signal_backtest import compare_profiles, run_signal_replay
+
+    market = normalize_market(request.args.get("market", "TH"))
+    try:
+        horizon = int(request.args.get("horizon", "20"))
+    except ValueError:
+        horizon = 20
+    if horizon not in (5, 20, 60):
+        horizon = 20
+    try:
+        min_score = float(request.args.get("min_score", "70"))
+    except ValueError:
+        min_score = 70.0
+    target_cap_raw = request.args.get("target_r_cap")
+    target_r_cap = None
+    if target_cap_raw not in (None, "", "none"):
+        try:
+            target_r_cap = float(target_cap_raw)
+        except ValueError:
+            target_r_cap = None
+    try:
+        replay = run_signal_replay(
+            DB_PATH,
+            market=market,
+            horizon=horizon,
+            min_score=min_score,
+            target_r_cap=target_r_cap,
+        )
+        profiles = compare_profiles(DB_PATH, market=market, horizon=horizon)
+        return jsonify(
+            _clean_nan(
+                {
+                    "as_of": datetime.now().isoformat(timespec="seconds"),
+                    "market": market,
+                    "horizon_days": horizon,
+                    "replay": replay,
+                    "profiles": profiles.get("profiles", []),
+                }
+            )
+        )
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

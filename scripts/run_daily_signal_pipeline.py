@@ -109,6 +109,37 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "max_position_pct": 10.0,
         "max_portfolio_heat_pct": 2.0,
         "board_lot_size": 100,
+        "market_overrides": {
+            "TH": {
+                "board_lot_size": 100,
+                "shares": 100,
+                "fee_model": {
+                    "broker": "innovestx",
+                    "commission_pct": 0.15,
+                    "trading_fee_pct": 0.005,
+                    "clearing_fee_pct": 0.001,
+                    "vat_pct": 7.0,
+                    "slippage_bps": 5.0,
+                },
+            },
+            "US": {
+                "account_size": 1_000.0,
+                "board_lot_size": 1,
+                "shares": 1,
+                "max_position_pct": 25.0,
+                "risk_per_trade_pct": 1.0,
+                "stop_pct_min": 5.0,
+                "stop_pct_cap": 7.5,
+                "fee_model": {
+                    "broker": "us_zero_comm",
+                    "commission_pct": 0.0,
+                    "trading_fee_pct": 0.0,
+                    "clearing_fee_pct": 0.0,
+                    "vat_pct": 0.0,
+                    "slippage_bps": 5.0,
+                },
+            },
+        },
         "regime_policy": {
             "NEW_ENTRY_ALLOWED": {"allow_open": True, "risk_scale": 1.0},
             "REDUCE_ONLY": {"allow_open": True, "risk_scale": 0.5},
@@ -279,10 +310,41 @@ def _resolve_signal_files(config: dict[str, Any]) -> list[Path]:
     return sorted(set(paths))
 
 
+def resolve_market_auto_paper_config(
+    config: dict[str, Any], market: str | None = None
+) -> dict[str, Any]:
+    """Return auto_paper settings with market-specific overrides (TH vs US) applied."""
+    paper = deepcopy(config.get("auto_paper") or {})
+    overrides_map = paper.pop("market_overrides", None)
+    resolved_market = str(market or config.get("market") or "").strip().upper()
+    if isinstance(overrides_map, dict) and resolved_market in overrides_map:
+        override = overrides_map[resolved_market]
+        if isinstance(override, dict):
+            # Replace fee_model cleanly when broker changes instead of blending TH+US fees.
+            if "fee_model" in override and isinstance(override["fee_model"], dict):
+                paper["fee_model"] = deepcopy(override["fee_model"])
+                override = {k: v for k, v in override.items() if k != "fee_model"}
+            paper = _deep_merge(paper, override)
+    elif resolved_market == "US":
+        # Safe fallback if state/automation_config.yaml predates market_overrides.
+        paper["board_lot_size"] = 1
+        paper["shares"] = 1
+        if (paper.get("fee_model") or {}).get("broker") == "innovestx":
+            paper["fee_model"] = {
+                "broker": "us_zero_comm",
+                "commission_pct": 0.0,
+                "trading_fee_pct": 0.0,
+                "clearing_fee_pct": 0.0,
+                "vat_pct": 0.0,
+                "slippage_bps": 5.0,
+            }
+    return paper
+
+
 def _build_auto_config(
     config: dict[str, Any], as_of: date | None = None
 ) -> auto_paper.AutoPaperConfig:
-    paper = config.get("auto_paper") or {}
+    paper = resolve_market_auto_paper_config(config, config.get("market"))
     execution_mode = resolve_execution_mode(paper)
     dry_run = execution_mode != "paper"
     fee_model = paper.get("fee_model") or {}

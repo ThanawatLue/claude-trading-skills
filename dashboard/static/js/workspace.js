@@ -47,6 +47,9 @@ function toggleTheme() {
   if (typeof currentMarket !== 'undefined' && currentMarket === 'US') {
     loadMarketCapeTrend();
   }
+  if (typeof CURRENT_DASHBOARD_TAB !== 'undefined' && CURRENT_DASHBOARD_TAB === 'performance' && typeof loadPerformanceBenchmark === 'function') {
+    loadPerformanceBenchmark();
+  }
 }
 
 (function initTheme() {
@@ -122,6 +125,8 @@ function setDashboardTab(rawTab) {
   } else if (tab === 'performance' && TAB_DIRTY.performance) {
     if (typeof loadSignalResults === 'function') loadSignalResults();
     if (typeof loadDecisionAnalytics === 'function') loadDecisionAnalytics();
+    if (typeof loadPerformanceBenchmark === 'function') loadPerformanceBenchmark();
+    if (typeof loadStrategyReplay === 'function') loadStrategyReplay();
     TAB_DIRTY.performance = false;
   } else if (tab === 'lab' && TAB_DIRTY.lab) {
     if (CURRENT_LAB_SUBTAB === 'arena' && typeof loadArenaDashboard === 'function') loadArenaDashboard();

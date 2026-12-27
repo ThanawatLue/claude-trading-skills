@@ -55,6 +55,34 @@ auto_paper:
   early_fakeout_enabled: true
   early_fakeout_vol_ratio: 0.40
   early_fakeout_max_mfe_r: 0.20
+  market_overrides:
+    TH:
+      account_size: 30000
+      shares: 100
+      board_lot_size: 100
+      max_position_pct: 25
+      fee_model:
+        broker: innovestx
+        commission_pct: 0.15
+        trading_fee_pct: 0.005
+        clearing_fee_pct: 0.001
+        vat_pct: 7.0
+        slippage_bps: 5.0
+    US:
+      account_size: 1000
+      shares: 1
+      board_lot_size: 1
+      max_position_pct: 25
+      risk_per_trade_pct: 1.0
+      stop_pct_min: 5.0
+      stop_pct_cap: 7.5
+      fee_model:
+        broker: us_zero_comm
+        commission_pct: 0.0
+        trading_fee_pct: 0.0
+        clearing_fee_pct: 0.0
+        vat_pct: 0.0
+        slippage_bps: 5.0
   regime_policy:
     NEW_ENTRY_ALLOWED:
       allow_open: true

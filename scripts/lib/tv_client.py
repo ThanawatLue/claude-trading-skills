@@ -482,12 +482,55 @@ def get_thai_by_sector(sector_name: str, limit: int = 200, exclude_drs: bool = T
 # ---------------------------------------------------------------------------
 
 
+_US_MAJOR_BOARDS = {"NYSE", "NASDAQ", "AMEX", "ARCA", "BATS", "US"}
+
+
+def is_us_major_exchange(stock: dict) -> bool:
+    """Return True if a US stock trades on a major US exchange (excluding OTC/pink ADRs)."""
+    board = str(stock.get("board") or "").strip().upper()
+    if board and board not in _US_MAJOR_BOARDS:
+        return False
+    sym = str(stock.get("symbol") or "").strip().upper()
+    # Filter common 5-letter OTC foreign ADR tickers ending in Y or F when board is unknown.
+    if not board and len(sym) == 5 and sym.endswith(("Y", "F")):
+        return False
+    return True
+
+
+def _sane_perf(value) -> float | None:
+    """Return finite percentage performance within sane bounds, filtering bad feed outliers."""
+    if value is None:
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if _math.isnan(num) or _math.isinf(num):
+        return None
+    if num < -95.0 or num > 300.0:
+        return None
+    return num
+
+
+def _sane_rsi(value) -> float | None:
+    """Return finite RSI within [0, 100]."""
+    if value is None:
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if _math.isnan(num) or _math.isinf(num) or num < 0.0 or num > 100.0:
+        return None
+    return num
+
+
 def get_tv_breadth(market: str = "TH", min_price: float = 1.0, limit: int = 1000) -> dict:
     """
     Compute market-breadth snapshot for US or Thai market in a single call.
 
     Returns a dict with:
-        total_stocks            : count after price filter
+        total_stocks            : count after price/quality filters
         pct_above_sma50         : % of stocks with close > SMA50
         pct_above_sma200        : % of stocks with close > SMA200
         advancers / decliners   : count (change > 0 / < 0)
@@ -500,11 +543,16 @@ def get_tv_breadth(market: str = "TH", min_price: float = 1.0, limit: int = 1000
     """
     market = _normalize_market(market)
     if market == "TH":
-        stocks = get_thai_stocks(limit=limit)
+        stocks = filter_common_stocks(get_thai_stocks(limit=limit))
     else:
-        stocks = get_us_stocks(limit=limit)
+        stocks = [s for s in get_us_stocks(limit=limit) if is_us_major_exchange(s)]
 
-    stocks = [s for s in stocks if (s.get("price") or 0) >= min_price]
+    stocks = [
+        s
+        for s in stocks
+        if (s.get("price") or 0) >= min_price
+        and ((s.get("avgVolume") or 0) > 0 or (s.get("volume") or 0) > 0)
+    ]
     n = len(stocks)
     if n == 0:
         return {"total_stocks": 0}
@@ -516,18 +564,18 @@ def get_tv_breadth(market: str = "TH", min_price: float = 1.0, limit: int = 1000
     def _count(predicate) -> int:
         return sum(1 for s in stocks if predicate(s))
 
-    def _median(values: list[float]) -> float:
+    def _median(values: list[float | None]) -> float:
         vs = sorted(v for v in values if v is not None)
         if not vs:
             return 0.0
         m = len(vs) // 2
         return float(vs[m] if len(vs) % 2 else (vs[m - 1] + vs[m]) / 2)
 
-    # Sector breakdown — median Perf.1M per sector
+    # Sector breakdown — median Perf.1M per sector (excluding feed glitch outliers)
     sectors: dict[str, list[float]] = {}
     for s in stocks:
         sec = s.get("sector") or "Unknown"
-        p1m = s.get("perf_1m")
+        p1m = _sane_perf(s.get("perf_1m"))
         if p1m is not None:
             sectors.setdefault(sec, []).append(p1m)
     sector_breakdown = {
@@ -559,11 +607,11 @@ def get_tv_breadth(market: str = "TH", min_price: float = 1.0, limit: int = 1000
         "new_52w_lows": _count(
             lambda s: (s.get("yearLow") or 0) > 0 and (s.get("price") or 0) <= s["yearLow"] * 1.02
         ),
-        "rsi_oversold": _count(lambda s: (s.get("rsi") or 50) < 30),
-        "rsi_overbought": _count(lambda s: (s.get("rsi") or 50) > 70),
-        "median_rsi": round(_median([s.get("rsi") for s in stocks]), 2),
-        "median_perf_1m": round(_median([s.get("perf_1m") for s in stocks]), 2),
-        "median_perf_3m": round(_median([s.get("perf_3m") for s in stocks]), 2),
+        "rsi_oversold": _count(lambda s: (_sane_rsi(s.get("rsi")) or 50.0) < 30),
+        "rsi_overbought": _count(lambda s: (_sane_rsi(s.get("rsi")) or 50.0) > 70),
+        "median_rsi": round(_median([_sane_rsi(s.get("rsi")) for s in stocks]), 2),
+        "median_perf_1m": round(_median([_sane_perf(s.get("perf_1m")) for s in stocks]), 2),
+        "median_perf_3m": round(_median([_sane_perf(s.get("perf_3m")) for s in stocks]), 2),
         "sector_breakdown": dict(
             sorted(sector_breakdown.items(), key=lambda kv: kv[1], reverse=True)
         ),

@@ -78,7 +78,7 @@ def _ensure_dirs(market: str = "TH"):
 
 def get_us_screened_candidates(limit: int = 15) -> list[dict[str, Any]]:
     """Screen top US stocks using TradingView Americas screener with VCP/CANSLIM filters."""
-    from scripts.lib.tv_client import get_us_stocks
+    from scripts.lib.tv_client import get_us_stocks, is_us_major_exchange
 
     try:
         stocks = get_us_stocks(limit=500, min_avg_volume=500_000, min_market_cap=1_000_000_000)
@@ -88,6 +88,8 @@ def get_us_screened_candidates(limit: int = 15) -> list[dict[str, Any]]:
 
     candidates = []
     for s in stocks:
+        if not is_us_major_exchange(s):
+            continue
         price = float(s.get("price") or 0.0)
         # Sizing filter for $1,000 account ($250 slot): price between $5 and $250
         if price < 5.0 or price > 250.0:
@@ -123,17 +125,21 @@ def get_us_screened_candidates(limit: int = 15) -> list[dict[str, Any]]:
         if sma200 > 0 and sma50 > sma200:
             score += 5.0  # Golden Cross / Long-term uptrend
 
-        suggested_stop = round(price * 0.955, 2)
+        # Use a 5.5% baseline swing stop (postmortem: -4.5% whipped out SHOP/ANET/HPE).
+        suggested_stop = round(price * 0.945, 2)
         suggested_target = round(price + (price - suggested_stop) * 2.2, 2)
 
         sym = s["symbol"].upper().strip().replace(".BK", "")
         is_pullback = 40.0 <= rsi <= 55.0 and sma200 > 0 and price >= sma200 and perf_3m > 0
         source_label = "US Pullback (DIP_BUY)" if is_pullback else "US Momentum Screener"
+        if is_pullback:
+            score += 4.0  # Reward controlled pullbacks over extended breakouts
         candidates.append(
             {
                 "symbol": sym,
                 "company_name": s.get("name", sym),
                 "sector": s.get("sector", "Unknown"),
+                "board": s.get("board", "US"),
                 "price": price,
                 "score": round(score, 1),
                 "source": source_label,
@@ -208,6 +214,8 @@ def get_latest_canslim_candidates(market: str = "TH") -> list[dict[str, Any]]:
 
 def get_latest_thai_swing_candidates() -> list[dict[str, Any]]:
     """Extract top momentum and dip-buy candidates from the latest Thai Swing Screener report."""
+    from scripts.lib.tv_client import _is_dr_or_warrant
+
     candidates = []
     swing_files = sorted(glob.glob(str(REPORTS_DIR / "thai_swing_*.json")))
     if not swing_files:
@@ -217,28 +225,43 @@ def get_latest_thai_swing_candidates() -> list[dict[str, Any]]:
     try:
         with open(latest_file, encoding="utf-8") as f:
             data = json.load(f)
-            items = list(data.get("momentum", [])[:10]) + list(data.get("dip_buy", [])[:10])
+            # Prioritize DIP_BUY on SET (proven +1.20R live edge vs weak breakout chasing).
+            items = list(data.get("dip_buy", [])[:12]) + list(data.get("momentum", [])[:8])
             for r in items:
-                sym = r.get("symbol", "")
-                if not sym:
+                sym = str(r.get("symbol") or "").strip()
+                if not sym or _is_dr_or_warrant(sym):
                     continue
+                price = float(r.get("price") or 0.0)
+                if price <= 0:
+                    continue
+                avg_vol = float(r.get("avg_volume") or 0.0)
+                # Enforce SET liquidity floor (15M THB ADTV) when volume metadata exists.
+                if avg_vol > 0 and (price * avg_vol) < 15_000_000.0:
+                    continue
+
                 plan = r.get("plan") or {}
-                vol_ratio = (
-                    float(r.get("volume") or 0) / float(r.get("avg_volume") or 1)
-                    if float(r.get("avg_volume") or 0) > 0
-                    else 1.0
-                )
+                vol_ratio = float(r.get("volume") or 0) / avg_vol if avg_vol > 0 else 1.0
+                strategy = str(r.get("strategy") or "MOMENTUM").upper()
+                raw_score = float(r.get("score") or 0.0)
+                # Boost SET DIP_BUY setups over momentum breakouts per live signal ledger evidence.
+                adj_score = min(100.0, round(raw_score + (6.0 if "DIP" in strategy else 0.0), 1))
+
+                raw_stop = plan.get("stop")
+                raw_target = plan.get("target")
+                stop_tick = round_to_set_tick(float(raw_stop), "down") if raw_stop else None
+                target_tick = round_to_set_tick(float(raw_target), "down") if raw_target else None
+
                 candidates.append(
                     {
                         "symbol": sym,
                         "company_name": r.get("name", sym),
                         "sector": r.get("sector", "N/A"),
-                        "price": float(r.get("price") or 0.0),
-                        "score": float(r.get("score") or 0.0),
-                        "source": f"Thai Swing ({r.get('strategy', 'MOMENTUM')})",
-                        "highlights": f"RSI: {float(r.get('rsi') or 0):.1f} | Vol: {vol_ratio:.1f}x | Swing Score: {float(r.get('score') or 0):.1f}",
-                        "suggested_stop": plan.get("stop"),
-                        "suggested_target": plan.get("target"),
+                        "price": price,
+                        "score": adj_score,
+                        "source": f"Thai Swing ({strategy})",
+                        "highlights": f"RSI: {float(r.get('rsi') or 0):.1f} | Vol: {vol_ratio:.1f}x | Swing Score: {adj_score:.1f}",
+                        "suggested_stop": stop_tick,
+                        "suggested_target": target_tick,
                         "rsi": float(r.get("rsi") or 0.0) if r.get("rsi") is not None else None,
                         "rsi_weekly": float(r.get("rsi_weekly") or 0.0)
                         if r.get("rsi_weekly") is not None
@@ -252,9 +275,7 @@ def get_latest_thai_swing_candidates() -> list[dict[str, Any]]:
                         "volume": float(r.get("volume") or 0.0)
                         if r.get("volume") is not None
                         else None,
-                        "avg_volume": float(r.get("avg_volume") or 0.0)
-                        if r.get("avg_volume") is not None
-                        else None,
+                        "avg_volume": avg_vol if r.get("avg_volume") is not None else None,
                         "perf_1m": float(r.get("perf_1m") or 0.0)
                         if r.get("perf_1m") is not None
                         else None,

@@ -5294,6 +5294,8 @@ async function loadSignalResults() {
     if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
     renderSignalResults(data);
     loadDecisionAnalytics();
+    if (typeof loadPerformanceBenchmark === 'function') loadPerformanceBenchmark();
+    if (typeof loadStrategyReplay === 'function') loadStrategyReplay();
   } catch (e) {
     console.error('signal results failed', e);
     if (readiness) readiness.textContent = `โหลด Signal Results ไม่สำเร็จ: ${e.message}`;
