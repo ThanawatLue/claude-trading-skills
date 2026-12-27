@@ -33,17 +33,52 @@ auto_paper:
   min_expected_net_r: 0.05
   preserve_signal_plan: false
   use_dynamic_atr: true
-  atr_multiplier: 1.2
-  stop_pct_min: 5.0
-  stop_pct_cap: 6.5
-  use_sector_filter: false
+  atr_multiplier: 1.5
+  stop_pct_min: 5.5
+  stop_pct_cap: 7.5
+  enrich_features_from_bars: true
+  require_confirmation_features: true
+  use_sector_filter: true
   min_sector_relative_return: -2.0
+  use_intelligence_filter: true
+  intelligence_allow_network: true
+  use_nvdr_filter: true
+  use_calibrated_prior: true
+  calibration_min_samples: 10
   use_scale_out: false
   scale_out_r: 1.2
   scale_out_fraction: 0.5
   early_fakeout_enabled: true
   early_fakeout_vol_ratio: 0.4
   early_fakeout_max_mfe_r: 0.2
+  market_overrides:
+    TH:
+      account_size: 30000
+      shares: 100
+      board_lot_size: 100
+      max_position_pct: 25
+      fee_model:
+        broker: innovestx
+        commission_pct: 0.15
+        trading_fee_pct: 0.005
+        clearing_fee_pct: 0.001
+        vat_pct: 7.0
+        slippage_bps: 5.0
+    US:
+      account_size: 1000
+      shares: 1
+      board_lot_size: 1
+      max_position_pct: 25
+      risk_per_trade_pct: 1.0
+      stop_pct_min: 5.0
+      stop_pct_cap: 7.5
+      fee_model:
+        broker: us_zero_comm
+        commission_pct: 0.0
+        trading_fee_pct: 0.0
+        clearing_fee_pct: 0.0
+        vat_pct: 0.0
+        slippage_bps: 5.0
   regime_policy:
     NEW_ENTRY_ALLOWED:
       allow_open: true
@@ -60,11 +95,11 @@ auto_paper:
       max_new_per_run: 2
       max_open: 3
       target_r: 1.5
-      stop_pct_min: 3.0
-      stop_pct_cap: 4.5
+      stop_pct_min: 4.5
+      stop_pct_cap: 6.5
       take_profit_r: 1.5
       use_dynamic_atr: true
-      atr_multiplier: 1.0
+      atr_multiplier: 1.3
       early_fakeout_enabled: true
       early_fakeout_vol_ratio: 0.4
       early_fakeout_max_mfe_r: 0.2
@@ -78,11 +113,11 @@ auto_paper:
       max_new_per_run: 1
       max_open: 2
       target_r: 1.3
-      stop_pct_min: 3.0
-      stop_pct_cap: 4.5
+      stop_pct_min: 5.0
+      stop_pct_cap: 7.5
       take_profit_r: 1.3
       use_dynamic_atr: true
-      atr_multiplier: 1.0
+      atr_multiplier: 1.4
       early_fakeout_enabled: true
       early_fakeout_vol_ratio: 0.4
       early_fakeout_max_mfe_r: 0.2
@@ -96,11 +131,11 @@ auto_paper:
       max_new_per_run: 2
       max_open: 4
       target_r: 2.5
-      stop_pct_min: 4.5
-      stop_pct_cap: 7.0
+      stop_pct_min: 5.5
+      stop_pct_cap: 7.5
       take_profit_r: 2.5
       use_dynamic_atr: true
-      atr_multiplier: 1.2
+      atr_multiplier: 1.5
       use_scale_out: true
       scale_out_r: 1.5
       scale_out_fraction: 0.5
@@ -111,25 +146,28 @@ auto_paper:
       time_stop_min_r: -0.5
       velocity_stall_days: 8
       velocity_min_mfe_r: 0.3
+      ratchet_tiers:
+      - - 2.0
+        - 1.0
     canslim-screener:
       min_score: 75
       max_new_per_run: 2
       max_open: 4
       target_r: 2.5
-      stop_pct_min: 4.5
-      stop_pct_cap: 7.0
+      stop_pct_min: 5.5
+      stop_pct_cap: 7.5
       take_profit_r: 2.5
       use_scale_out: true
       scale_out_r: 1.5
       scale_out_fraction: 0.5
       use_dynamic_atr: true
-      atr_multiplier: 1.2
+      atr_multiplier: 1.5
       early_fakeout_enabled: true
       early_fakeout_vol_ratio: 0.4
       early_fakeout_max_mfe_r: 0.2
       max_hold_days: 15
       time_stop_min_r: -0.5
-      velocity_stall_days: 4
+      velocity_stall_days: 8
       velocity_min_mfe_r: 0.3
       ratchet_tiers:
       - - 2.0
@@ -139,8 +177,8 @@ auto_paper:
       max_new_per_run: 2
       max_open: 4
       target_r: 2.5
-      stop_pct_min: 4.0
-      stop_pct_cap: 6.5
+      stop_pct_min: 5.0
+      stop_pct_cap: 7.5
       use_scale_out: true
       scale_out_r: 1.5
       scale_out_fraction: 0.33
@@ -179,25 +217,31 @@ auto_paper:
   board_lot_size: 100
 paper_exit_rules:
   thai-swing-dip:
-    take_profit_r: 2.2
+    take_profit_r: 1.5
     max_hold_days: 15
-    time_stop_min_r: -0.5
+    time_stop_min_r: -0.3
     velocity_stall_days: 8
-    velocity_min_mfe_r: 0.3
+    velocity_min_mfe_r: 0.2
     early_fakeout_enabled: true
     early_fakeout_vol_ratio: 0.4
     early_fakeout_max_mfe_r: 0.2
   thai-swing-momentum:
-    take_profit_r: 2.2
+    take_profit_r: 1.3
     max_hold_days: 15
-    time_stop_min_r: -0.5
+    time_stop_min_r: -0.2
     velocity_stall_days: 8
-    velocity_min_mfe_r: 0.3
+    velocity_min_mfe_r: 0.2
     early_fakeout_enabled: true
     early_fakeout_vol_ratio: 0.4
     early_fakeout_max_mfe_r: 0.2
   vcp-screener:
-    take_profit_r: 2.2
+    take_profit_r: 2.5
+    use_scale_out: true
+    scale_out_r: 1.5
+    scale_out_fraction: 0.5
+    ratchet_tiers:
+    - - 2.0
+      - 1.0
     max_hold_days: 15
     time_stop_min_r: -0.5
     velocity_stall_days: 8
@@ -206,7 +250,13 @@ paper_exit_rules:
     early_fakeout_vol_ratio: 0.4
     early_fakeout_max_mfe_r: 0.2
   canslim-screener:
-    take_profit_r: 2.2
+    take_profit_r: 2.5
+    use_scale_out: true
+    scale_out_r: 1.5
+    scale_out_fraction: 0.5
+    ratchet_tiers:
+    - - 2.0
+      - 1.0
     max_hold_days: 15
     time_stop_min_r: -0.5
     velocity_stall_days: 8

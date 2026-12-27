@@ -206,3 +206,86 @@ def test_outcome_summary_groups_by_source_and_horizon(tmp_path: Path) -> None:
     assert metrics["vcp-screener"]["complete_signals"] == 1
     assert metrics["vcp-screener"]["complete_outcomes"] == 1
     assert metrics["vcp-screener"]["horizons"]["5"]["avg_return_pct"] == 0.05
+
+
+def test_derive_risk_levels_and_backfill_missing_risk(tmp_path: Path) -> None:
+    db_path = tmp_path / "market_cache.db"
+    with signal_ledger.connect(db_path) as conn:
+        _insert_bars(conn, "AAPL", [100.0 + i * 0.5 for i in range(20)])
+        signal_ledger.register_signal(
+            conn,
+            signal_ledger.SignalRecord(
+                signal_id="sig_no_risk",
+                symbol="AAPL",
+                source_skill="canslim-screener",
+                signal_date="2026-01-20",
+                market="US",
+                entry_price=110.0,
+                stop_price=None,
+                target_price=None,
+            ),
+        )
+        signal_ledger.register_signal(
+            conn,
+            signal_ledger.SignalRecord(
+                signal_id="sig_fallback",
+                symbol="NOHIST",
+                source_skill="vcp-screener",
+                signal_date="2026-01-20",
+                market="US",
+                entry_price=50.0,
+                stop_price=None,
+                target_price=None,
+            ),
+        )
+
+        # Dry run leaves DB unchanged
+        dry = signal_ledger.backfill_missing_risk_levels(conn, dry_run=True)
+        assert dry["updated"] == 2
+        assert (
+            conn.execute(
+                "SELECT stop_price FROM signal_ledger WHERE signal_id='sig_no_risk'"
+            ).fetchone()["stop_price"]
+            is None
+        )
+
+        # Live backfill populates ATR-clamped and fallback risk levels
+        done = signal_ledger.backfill_missing_risk_levels(conn, dry_run=False)
+        assert done["updated"] == 2
+        aapl = conn.execute(
+            "SELECT stop_price, target_price FROM signal_ledger WHERE signal_id='sig_no_risk'"
+        ).fetchone()
+        nohist = conn.execute(
+            "SELECT stop_price, target_price FROM signal_ledger WHERE signal_id='sig_fallback'"
+        ).fetchone()
+
+    assert 0 < aapl["stop_price"] < 110.0 < aapl["target_price"]
+    assert nohist["stop_price"] == 47.5  # 5% default stop on 50.0
+    assert nohist["target_price"] == 55.0  # 2R target on 50.0
+
+
+def test_ingest_signal_files_derive_missing_risk_opt_in(tmp_path: Path) -> None:
+    db_path = tmp_path / "market_cache.db"
+    sig_file = tmp_path / "canslim_screener_2026-01-20.json"
+    sig_file.write_text(
+        json.dumps(
+            {
+                "signals": [
+                    {
+                        "symbol": "MSFT",
+                        "signal_date": "2026-01-20",
+                        "raw_score": 82.0,
+                        "entry_price": 200.0,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with signal_ledger.connect(db_path) as conn:
+        signal_ledger.ingest_signal_files(conn, [sig_file], derive_missing_risk=True)
+        row = conn.execute("SELECT stop_price, target_price FROM signal_ledger").fetchone()
+
+    assert row["stop_price"] == 190.0
+    assert row["target_price"] == 220.0

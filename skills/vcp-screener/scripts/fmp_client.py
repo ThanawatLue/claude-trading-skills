@@ -314,7 +314,13 @@ class FMPClient:
             try:
                 from scripts.lib.tv_client import get_thai_set50, get_thai_set100, is_available
             except ImportError:
-                from tv_client import get_thai_set50, get_thai_set100, is_available
+                import sys
+                from pathlib import Path
+
+                _repo_root = str(Path(__file__).resolve().parents[3])
+                if _repo_root not in sys.path:
+                    sys.path.insert(0, _repo_root)
+                from scripts.lib.tv_client import get_thai_set50, get_thai_set100, is_available
 
             if is_available():
                 if index == "SET100":

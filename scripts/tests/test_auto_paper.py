@@ -842,3 +842,276 @@ def test_sector_rs_alignment_filter(tmp_path: Path) -> None:
         diag = auto_paper.explain_candidates(conn, config)
         weak_diag = next(s for s in diag["skipped"] if s["symbol"] == "WEAK.BK")
         assert "weak_sector_rs" in weak_diag["reasons"]
+
+
+def _seed_bars(
+    conn: sqlite3.Connection,
+    symbol: str,
+    closes: list[float],
+    *,
+    start_date: str = "2026-06-01",
+    volume: float = 2_000_000.0,
+) -> None:
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS price_bar (
+            symbol TEXT NOT NULL,
+            date TEXT NOT NULL,
+            open REAL,
+            high REAL,
+            low REAL,
+            close REAL,
+            volume REAL,
+            fetched_at TEXT NOT NULL,
+            PRIMARY KEY (symbol, date)
+        )"""
+    )
+    from datetime import timedelta
+
+    base = date.fromisoformat(start_date)
+    rows = []
+    for i, c in enumerate(closes):
+        dt = (base + timedelta(days=i)).isoformat()
+        rows.append((symbol, dt, c, c * 1.01, c * 0.99, c, volume, "2026-07-10T00:00:00"))
+    conn.executemany(
+        "INSERT OR REPLACE INTO price_bar VALUES (?,?,?,?,?,?,?,?)",
+        rows,
+    )
+    conn.commit()
+
+
+def test_us_sector_rs_filter_against_spy(tmp_path: Path) -> None:
+    with signal_ledger.connect(tmp_path / "db.sqlite") as conn:
+        _seed_bars(conn, "SPY", [500.0 + i * 0.8 for i in range(30)])
+        _seed_bars(conn, "LEADER", [100.0 + i * 1.5 for i in range(30)])
+        _seed_bars(conn, "LAGGARD", [100.0 - i * 0.5 for i in range(30)])
+        _register(
+            conn,
+            signal_id="sig_lead",
+            symbol="LEADER",
+            score=85,
+            signal_date="2026-06-30",
+            entry=140.0,
+            stop=133.0,
+            target=154.0,
+            market="US",
+        )
+        _register(
+            conn,
+            signal_id="sig_lag",
+            symbol="LAGGARD",
+            score=88,
+            signal_date="2026-06-30",
+            entry=85.0,
+            stop=80.0,
+            target=95.0,
+            market="US",
+        )
+        cfg = auto_paper.AutoPaperConfig(
+            market="US",
+            min_score=70,
+            as_of=date(2026, 6, 30),
+            fingerprint_block=False,
+            use_sector_filter=True,
+            min_sector_relative_return=-2.0,
+            dry_run=True,
+        )
+        cands = auto_paper.eligible_signals(conn, cfg)
+        diag = auto_paper.explain_candidates(conn, cfg)
+
+    assert [c["symbol"] for c in cands] == ["LEADER"]
+    lag_skip = next(s for s in diag["skipped"] if s["symbol"] == "LAGGARD")
+    assert "weak_sector_rs" in lag_skip["reasons"]
+
+
+def test_th_sector_rs_falls_back_to_tdex(tmp_path: Path) -> None:
+    with signal_ledger.connect(tmp_path / "db.sqlite") as conn:
+        _seed_bars(conn, "TDEX.BK", [10.0 + i * 0.05 for i in range(30)])
+        _seed_bars(conn, "STRONG.BK", [50.0 + i * 0.9 for i in range(30)])
+        _seed_bars(conn, "WEAK.BK", [50.0 - i * 0.4 for i in range(30)])
+        assert auto_paper._check_sector_rs_alignment(
+            conn, "STRONG.BK", date(2026, 6, 30), -2.0, market="TH"
+        )
+        assert not auto_paper._check_sector_rs_alignment(
+            conn, "WEAK.BK", date(2026, 6, 30), -2.0, market="TH"
+        )
+
+
+def test_intelligence_filter_blocks_soe_and_local_earnings(tmp_path: Path) -> None:
+    with signal_ledger.connect(tmp_path / "db.sqlite") as conn:
+        conn.execute(
+            "CREATE TABLE earnings_scan (symbol TEXT, checked_at TEXT, found_date TEXT, timing TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO earnings_scan VALUES (?, ?, ?, ?)",
+            ("EARN", "2026-07-01T00:00:00", "2026-07-04", "bmo"),
+        )
+        conn.commit()
+        _seed_bars(conn, "SAFE", [100.0 + i * 0.2 for i in range(30)], volume=500_000.0)
+        _register(
+            conn,
+            signal_id="s_soe",
+            symbol="PBR.A",
+            score=90,
+            signal_date="2026-07-01",
+            entry=18.5,
+            stop=17.5,
+            target=21.0,
+            market="US",
+        )
+        _register(
+            conn,
+            signal_id="s_earn",
+            symbol="EARN",
+            score=88,
+            signal_date="2026-07-01",
+            entry=100.0,
+            stop=95.0,
+            target=112.0,
+            market="US",
+        )
+        _register(
+            conn,
+            signal_id="s_safe",
+            symbol="SAFE",
+            score=84,
+            signal_date="2026-07-01",
+            entry=106.0,
+            stop=100.0,
+            target=118.0,
+            market="US",
+        )
+        cfg = auto_paper.AutoPaperConfig(
+            market="US",
+            min_score=70,
+            as_of=date(2026, 7, 1),
+            fingerprint_block=False,
+            use_intelligence_filter=True,
+            intelligence_allow_network=False,
+            dry_run=True,
+        )
+        cands = auto_paper.eligible_signals(conn, cfg)
+        diag = auto_paper.explain_candidates(conn, cfg)
+
+    assert [c["symbol"] for c in cands] == ["SAFE"]
+    soe_skip = next(s for s in diag["skipped"] if s["symbol"] == "PBR.A")
+    earn_skip = next(s for s in diag["skipped"] if s["symbol"] == "EARN")
+    assert any(r.startswith("intelligence:") for r in soe_skip["reasons"])
+    assert any(r.startswith("intelligence:") for r in earn_skip["reasons"])
+
+
+def test_nvdr_filter_blocks_th_bull_trap_and_allows_accumulation(tmp_path: Path) -> None:
+    with signal_ledger.connect(tmp_path / "db.sqlite") as conn:
+        conn.execute(
+            """CREATE TABLE nvdr_flow (
+                symbol TEXT NOT NULL,
+                date TEXT NOT NULL,
+                buy_vol INTEGER,
+                sell_vol INTEGER,
+                net_vol INTEGER,
+                buy_val REAL,
+                sell_val REAL,
+                net_val REAL,
+                nvdr_ratio REAL,
+                fetched_at TEXT NOT NULL,
+                PRIMARY KEY (symbol, date)
+            )"""
+        )
+        conn.executemany(
+            "INSERT INTO nvdr_flow VALUES (?,?,?,?,?,?,?,?,?,?)",
+            [
+                ("TRAP", "2026-07-10", 1000, 5000, -4000, 5e6, 25e6, -20e6, 25.0, "2026-07-10"),
+                ("ACCUM", "2026-07-10", 5000, 1000, 4000, 25e6, 5e6, 20e6, 20.0, "2026-07-10"),
+            ],
+        )
+        conn.commit()
+        # Both stocks rallied > 0.5% on last bar
+        _seed_bars(conn, "TRAP.BK", [10.0] * 28 + [10.0, 10.3])
+        _seed_bars(conn, "ACCUM.BK", [10.0] * 28 + [10.0, 10.3])
+        _register(
+            conn,
+            signal_id="s_trap",
+            symbol="TRAP.BK",
+            score=90,
+            signal_date="2026-07-10",
+            entry=10.3,
+            stop=9.7,
+            target=11.5,
+            market="TH",
+        )
+        _register(
+            conn,
+            signal_id="s_accum",
+            symbol="ACCUM.BK",
+            score=85,
+            signal_date="2026-07-10",
+            entry=10.3,
+            stop=9.7,
+            target=11.5,
+            market="TH",
+        )
+        cfg = auto_paper.AutoPaperConfig(
+            market="TH",
+            min_score=70,
+            as_of=date(2026, 7, 10),
+            now=datetime(2026, 7, 10, 4, 0, tzinfo=timezone.utc),
+            fingerprint_block=False,
+            use_nvdr_filter=True,
+            dry_run=True,
+        )
+        cands = auto_paper.eligible_signals(conn, cfg)
+        diag = auto_paper.explain_candidates(conn, cfg)
+
+    assert [c["symbol"] for c in cands] == ["ACCUM.BK"]
+    trap_skip = next(s for s in diag["skipped"] if s["symbol"] == "TRAP.BK")
+    assert "nvdr_bull_trap" in trap_skip["reasons"]
+
+
+def test_bar_enrichment_and_require_confirmation_features(tmp_path: Path) -> None:
+    with signal_ledger.connect(tmp_path / "db.sqlite") as conn:
+        _seed_bars(
+            conn,
+            "ENRICH",
+            [100.0 + i * 0.4 for i in range(70)],
+            start_date="2026-04-20",
+        )
+        _register(
+            conn,
+            signal_id="s_enrich",
+            symbol="ENRICH",
+            score=82,
+            signal_date="2026-07-01",
+            entry=127.6,
+            stop=121.0,
+            target=141.0,
+            payload={},
+            market="US",
+        )
+        _register(
+            conn,
+            signal_id="s_empty",
+            symbol="NOHIST",
+            score=86,
+            signal_date="2026-07-01",
+            entry=50.0,
+            stop=47.0,
+            target=56.0,
+            payload={},
+            market="US",
+        )
+        cfg = auto_paper.AutoPaperConfig(
+            market="US",
+            min_score=70,
+            as_of=date(2026, 7, 1),
+            fingerprint_block=False,
+            dynamic_decision=True,
+            enrich_features_from_bars=True,
+            require_confirmation_features=True,
+            dry_run=True,
+        )
+        cands = auto_paper.eligible_signals(conn, cfg)
+        diag = auto_paper.explain_candidates(conn, cfg)
+
+    assert [c["symbol"] for c in cands] == ["ENRICH"]
+    assert cands[0]["decision_trace"]["features"]["confirmation_score"] is not None
+    empty_skip = next(s for s in diag["skipped"] if s["symbol"] == "NOHIST")
+    assert "missing_confirmation_features" in empty_skip["reasons"]

@@ -439,6 +439,13 @@ def _build_auto_config(
             if paper.get("min_sector_relative_return") is not None
             else -2.0
         ),
+        enrich_features_from_bars=bool(paper.get("enrich_features_from_bars", True)),
+        require_confirmation_features=bool(paper.get("require_confirmation_features", False)),
+        use_intelligence_filter=bool(paper.get("use_intelligence_filter", False)),
+        intelligence_allow_network=bool(paper.get("intelligence_allow_network", False)),
+        use_nvdr_filter=bool(paper.get("use_nvdr_filter", False)),
+        use_calibrated_prior=bool(paper.get("use_calibrated_prior", False)),
+        calibration_min_samples=int(paper.get("calibration_min_samples", 10)),
     )
 
 
@@ -510,8 +517,10 @@ def run_pipeline(
         theses_dir = _as_path(config.get("theses_dir", signal_ledger.DEFAULT_THESES_DIR))
 
         with signal_ledger.connect(db_path) as conn:
-            thesis_ingest = signal_ledger.ingest_theses(conn, theses_dir)
-            signal_ingest = signal_ledger.ingest_signal_files(conn, _resolve_signal_files(config))
+            thesis_ingest = signal_ledger.ingest_theses(conn, theses_dir, derive_missing_risk=True)
+            signal_ingest = signal_ledger.ingest_signal_files(
+                conn, _resolve_signal_files(config), derive_missing_risk=True
+            )
             ingest_result = {"theses": thesis_ingest, "signals": signal_ingest}
             outcome_result = signal_ledger.update_outcomes(conn, horizons=horizons, market=market)
 

@@ -89,6 +89,13 @@ class AutoPaperConfig:
     stop_pct_cap: float | None = None
     use_sector_filter: bool = False
     min_sector_relative_return: float = -2.0
+    enrich_features_from_bars: bool = True
+    require_confirmation_features: bool = False
+    use_intelligence_filter: bool = False
+    intelligence_allow_network: bool = False
+    use_nvdr_filter: bool = False
+    use_calibrated_prior: bool = False
+    calibration_min_samples: int = 10
 
 
 def _as_of(config: AutoPaperConfig) -> date:
@@ -442,53 +449,76 @@ def _compute_symbol_atr_pct(
     return (atr14 / last_close) * 100.0
 
 
+def _load_symbol_bars(
+    conn: sqlite3.Connection,
+    symbol: str,
+    as_of: date | None = None,
+    limit: int = 260,
+) -> list[dict[str, Any]]:
+    """Load chronological OHLCV bars for a symbol up to as_of date."""
+    sym_upper = symbol.upper().strip()
+    candidates = list(dict.fromkeys([sym_upper, sym_upper.replace(".BK", ""), f"{sym_upper}.BK"]))
+    for key in candidates:
+        if not key:
+            continue
+        try:
+            where = ["symbol = ?", "close IS NOT NULL"]
+            params: list[Any] = [key]
+            if as_of:
+                where.append("date <= ?")
+                params.append(as_of.isoformat())
+            rows = conn.execute(
+                f"""SELECT date, open, high, low, close, volume
+                    FROM price_bar
+                    WHERE {" AND ".join(where)}
+                    ORDER BY date ASC""",
+                params,
+            ).fetchall()
+            if rows:
+                return [dict(r) for r in rows[-limit:]]
+        except sqlite3.OperationalError:
+            return []
+    return []
+
+
+def _load_benchmark_bars(
+    conn: sqlite3.Connection,
+    market: str = "TH",
+    as_of: date | None = None,
+    limit: int = 260,
+) -> list[dict[str, Any]]:
+    """Load benchmark OHLCV bars for TH (^SET.BK/SET.BK/TDEX.BK) or US (SPY/^GSPC)."""
+    mkt = (market or "TH").upper()
+    candidates = ("^SET.BK", "SET.BK", "TDEX.BK") if mkt == "TH" else ("SPY", "^GSPC")
+    best: list[dict[str, Any]] = []
+    for sym in candidates:
+        bars = _load_symbol_bars(conn, sym, as_of=as_of, limit=limit)
+        if len(bars) >= 21:
+            return bars
+        if len(bars) > len(best):
+            best = bars
+    return best
+
+
 def _check_sector_rs_alignment(
     conn: sqlite3.Connection,
     symbol: str,
     as_of: date | None = None,
     min_relative_return: float = -2.0,
+    market: str = "TH",
 ) -> bool:
-    """Return True if symbol's 20d return >= SET 20d return + min_relative_return."""
+    """Return True if symbol's 20d return >= benchmark 20d return + min_relative_return."""
     try:
-        set_rows = conn.execute(
-            """SELECT date, close FROM price_bar
-               WHERE symbol in ('^SET.BK', 'SET.BK')
-                 AND close IS NOT NULL
-               ORDER BY date ASC"""
-        ).fetchall()
-        if not set_rows or len(set_rows) < 21:
+        bench_bars = _load_benchmark_bars(conn, market=market, as_of=as_of)
+        if len(bench_bars) < 21:
             return True
-        set_bars = [
-            r
-            for r in set_rows
-            if (not as_of or r["date"] <= as_of.isoformat()) and r["close"] is not None
-        ]
-        if len(set_bars) < 21:
-            return True
-        c_now = float(set_bars[-1]["close"])
-        c_past = float(set_bars[-21]["close"])
+        c_now = float(bench_bars[-1]["close"])
+        c_past = float(bench_bars[-21]["close"])
         if c_past <= 0:
             return True
-        set_ret = ((c_now - c_past) / c_past) * 100.0
+        bench_ret = ((c_now - c_past) / c_past) * 100.0
 
-        candidates = [symbol, symbol.replace(".BK", ""), f"{symbol}.BK"]
-        sym_rows = None
-        for key in candidates:
-            r = conn.execute(
-                """SELECT date, close FROM price_bar
-                   WHERE symbol=? AND close IS NOT NULL ORDER BY date ASC""",
-                (key,),
-            ).fetchall()
-            if r and len(r) >= 21:
-                sym_rows = r
-                break
-        if not sym_rows:
-            return True
-        sym_bars = [
-            r
-            for r in sym_rows
-            if (not as_of or r["date"] <= as_of.isoformat()) and r["close"] is not None
-        ]
+        sym_bars = _load_symbol_bars(conn, symbol, as_of=as_of)
         if len(sym_bars) < 21:
             return True
         sym_c_now = float(sym_bars[-1]["close"])
@@ -497,9 +527,123 @@ def _check_sector_rs_alignment(
             return True
         sym_ret = ((sym_c_now - sym_c_past) / sym_c_past) * 100.0
 
-        return (sym_ret - set_ret) >= min_relative_return
+        return (sym_ret - bench_ret) >= min_relative_return
     except (sqlite3.OperationalError, TypeError, ValueError):
         return True
+
+
+def _evaluate_intelligence_for_row(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row,
+    config: AutoPaperConfig,
+    stock_bars: list[dict[str, Any]],
+    bench_bars: list[dict[str, Any]],
+) -> Any | None:
+    if not config.use_intelligence_filter:
+        return None
+    from scripts import market_intelligence_filter
+
+    feats = decision_engine.compute_features_from_bars(stock_bars) if stock_bars else {}
+    payload = _payload(row)
+    price = float(
+        row["entry_price"]
+        or feats.get("price")
+        or payload.get("price")
+        or payload.get("close")
+        or 0.0
+    )
+    dollar_volume = float(feats.get("dollar_volume") or 0.0)
+    sma_200 = feats.get("sma200")
+    sma_200_slope = float(feats.get("sma200_slope") or 0.0)
+
+    stock_series = None
+    bench_series = None
+    if len(stock_bars) >= 21 and len(bench_bars) >= 21:
+        try:
+            import pandas as pd
+
+            stock_series = pd.Series([float(b["close"]) for b in stock_bars[-65:]])
+            bench_series = pd.Series([float(b["close"]) for b in bench_bars[-65:]])
+        except Exception:
+            stock_series = None
+            bench_series = None
+
+    return market_intelligence_filter.evaluate_stock_intelligence(
+        symbol=str(row["symbol"]),
+        price=price,
+        market=str(row["market"] or config.market or "TH"),
+        dollar_volume=dollar_volume,
+        sma_200=sma_200,
+        sma_200_slope=sma_200_slope,
+        stock_bars=stock_series,
+        benchmark_bars=bench_series,
+        allow_network=bool(config.intelligence_allow_network),
+        conn=conn,
+        as_of=_as_of(config),
+    )
+
+
+def _evaluate_nvdr_for_row(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row,
+    config: AutoPaperConfig,
+    stock_bars: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    if not config.use_nvdr_filter or (row["market"] or "").upper() != "TH":
+        return None
+    sym = str(row["symbol"]).upper().replace(".BK", "")
+    try:
+        flow = conn.execute(
+            """SELECT net_val, net_vol, nvdr_ratio
+               FROM nvdr_flow
+               WHERE UPPER(symbol) = ?
+               ORDER BY date DESC
+               LIMIT 5""",
+            (sym,),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return None
+    if not flow:
+        return {"status": "NO_DATA", "is_bull_trap": False, "score_modifier": 0.0}
+
+    payload = _payload(row)
+    price_change_pct = 0.0
+    if len(stock_bars) >= 2:
+        prev_c = float(stock_bars[-2]["close"] or 0.0)
+        cur_c = float(stock_bars[-1]["close"] or 0.0)
+        if prev_c > 0:
+            price_change_pct = (cur_c - prev_c) / prev_c * 100.0
+    elif payload.get("change_pct") is not None:
+        try:
+            price_change_pct = float(payload["change_pct"])
+        except (TypeError, ValueError):
+            price_change_pct = 0.0
+
+    net_val_1d = float(flow[0][0] or 0.0)
+    net_vol_1d = int(flow[0][1] or 0)
+    nvdr_ratio_1d = float(flow[0][2] or 0.0)
+    net_val_5d = sum(float(r[0] or 0.0) for r in flow)
+
+    is_price_up = price_change_pct > 0.5
+    heavy_dump_1d = net_val_1d <= -10_000_000.0
+    heavy_dump_5d = net_val_5d <= -25_000_000.0
+    relative_dump = net_vol_1d < 0 and nvdr_ratio_1d >= 15.0 and net_val_1d <= -5_000_000.0
+    if is_price_up and (heavy_dump_1d or heavy_dump_5d or relative_dump):
+        return {
+            "status": "DIVERGENCE_BULL_TRAP",
+            "is_bull_trap": True,
+            "score_modifier": -25.0,
+        }
+
+    heavy_buy_1d = net_val_1d >= 10_000_000.0 and net_vol_1d > 0
+    heavy_buy_5d = net_val_5d >= 30_000_000.0 and net_vol_1d >= 0
+    if heavy_buy_1d or heavy_buy_5d:
+        return {
+            "status": "ACCUMULATION",
+            "is_bull_trap": False,
+            "score_modifier": 15.0,
+        }
+    return {"status": "NEUTRAL", "is_bull_trap": False, "score_modifier": 0.0}
 
 
 def _derive_prices(
@@ -638,26 +782,44 @@ def _decision_trace(
     row: sqlite3.Row,
     candidate: dict[str, Any],
     config: AutoPaperConfig,
+    *,
+    stock_bars: list[dict[str, Any]] | None = None,
+    calibrated_prior: dict[str, Any] | None = None,
+    intelligence_modifier: float = 0.0,
+    nvdr_modifier: float = 0.0,
 ) -> dict[str, Any]:
     history = _history_context(conn, row, config)
     payload = _payload(row)
-    trace = decision_engine.evaluate_signal(
-        {
-            "symbol": row["symbol"],
-            "market": row["market"],
-            "source_skill": row["source_skill"],
-            "raw_score": row["raw_score"],
-            "payload": payload,
-            "entry": candidate["entry"],
-            "stop": candidate["stop"],
-            "target": candidate["target"],
-            "transaction_cost_bps": candidate["transaction_cost_bps"],
-            "history": history,
-            "cooldown_active": history["cooldown_active"],
-            "min_confirmation_score": config.min_confirmation_score,
-            "min_expected_net_r": config.min_expected_net_r,
-        }
-    )
+    source_rule = _source_rule(row, config)
+    use_scale_out = bool(source_rule.get("use_scale_out", False))
+    context: dict[str, Any] = {
+        "symbol": row["symbol"],
+        "market": row["market"],
+        "source_skill": row["source_skill"],
+        "raw_score": row["raw_score"],
+        "payload": payload,
+        "entry": candidate["entry"],
+        "stop": candidate["stop"],
+        "target": candidate["target"],
+        "transaction_cost_bps": candidate["transaction_cost_bps"],
+        "history": history,
+        "cooldown_active": history["cooldown_active"],
+        "min_confirmation_score": config.min_confirmation_score,
+        "min_expected_net_r": config.min_expected_net_r,
+        "require_confirmation_features": config.require_confirmation_features,
+        "use_calibrated_prior": config.use_calibrated_prior,
+        "calibration_min_samples": config.calibration_min_samples,
+        "calibrated_prior": calibrated_prior,
+        "intelligence_modifier": intelligence_modifier,
+        "nvdr_modifier": nvdr_modifier,
+        "regime_recommendation": _regime_state(config).get("recommendation"),
+    }
+    if config.enrich_features_from_bars and stock_bars:
+        context["bars"] = stock_bars
+    if use_scale_out:
+        context["scale_out_r"] = source_rule.get("scale_out_r")
+        context["scale_out_fraction"] = source_rule.get("scale_out_fraction")
+    trace = decision_engine.evaluate_signal(context)
     trace["execution"]["preserve_signal_plan"] = config.preserve_signal_plan
     plan = payload.get("plan") if isinstance(payload.get("plan"), dict) else {}
     trace["execution"]["source_plan"] = {
@@ -688,6 +850,17 @@ def eligible_signals(conn: sqlite3.Connection, config: AutoPaperConfig) -> list[
         if config.fingerprint_block
         else {}
     )
+    calibration_table = None
+    if config.use_calibrated_prior:
+        from scripts import expectancy_calibrator
+
+        calibration_table = expectancy_calibrator.ledger_calibration_table(
+            conn,
+            market=config.market,
+            horizon_days=20,
+            min_samples=config.calibration_min_samples,
+        )
+    bench_cache: dict[str, list[dict[str, Any]]] = {}
 
     cutoff = _as_of(config) - timedelta(days=config.max_age_days)
     where = ["raw_score >= ?", "signal_date >= ?"]
@@ -739,18 +912,44 @@ def eligible_signals(conn: sqlite3.Connection, config: AutoPaperConfig) -> list[
         dual = _dual_check_for_row(conn, row, config)
         if dual is not None and not dual.get("passed"):
             continue
+        stock_bars = (
+            _load_symbol_bars(conn, symbol, as_of=_as_of(config))
+            if (
+                config.enrich_features_from_bars
+                or config.use_intelligence_filter
+                or config.use_nvdr_filter
+            )
+            else []
+        )
+        row_mkt = str(row["market"] or config.market or "TH").upper()
+        if row_mkt not in bench_cache:
+            bench_cache[row_mkt] = (
+                _load_benchmark_bars(conn, market=row_mkt, as_of=_as_of(config))
+                if config.use_intelligence_filter
+                else []
+            )
         use_sec_filter = source_rule.get(
             "use_sector_filter", getattr(config, "use_sector_filter", False)
         )
-        if use_sec_filter and (row["market"] or "").upper() == "TH":
+        if use_sec_filter:
             min_rel = float(
                 source_rule.get(
                     "min_sector_relative_return",
                     getattr(config, "min_sector_relative_return", -2.0),
                 )
             )
-            if not _check_sector_rs_alignment(conn, symbol, _as_of(config), min_rel):
+            if not _check_sector_rs_alignment(
+                conn, symbol, _as_of(config), min_rel, market=row_mkt
+            ):
                 continue
+        intel_res = _evaluate_intelligence_for_row(
+            conn, row, config, stock_bars, bench_cache[row_mkt]
+        )
+        if intel_res is not None and (intel_res.disqualified or not intel_res.passed):
+            continue
+        nvdr_res = _evaluate_nvdr_for_row(conn, row, config, stock_bars)
+        if nvdr_res is not None and nvdr_res.get("is_bull_trap"):
+            continue
         prices = _derive_prices(row, config, conn=conn)
         if prices is None:
             continue
@@ -763,7 +962,26 @@ def eligible_signals(conn: sqlite3.Connection, config: AutoPaperConfig) -> list[
                 "reject_reasons": dual.get("reject_reasons") or [],
                 "gates": dual.get("gates") or {},
             }
-        trace = _decision_trace(conn, row, candidate, config)
+        cal_prior = None
+        if calibration_table is not None:
+            from scripts import expectancy_calibrator
+
+            cal_prior = expectancy_calibrator.lookup_calibrated_prior(
+                calibration_table,
+                row["source_skill"],
+                row["raw_score"],
+                min_samples=config.calibration_min_samples,
+            )
+        trace = _decision_trace(
+            conn,
+            row,
+            candidate,
+            config,
+            stock_bars=stock_bars,
+            calibrated_prior=cal_prior,
+            intelligence_modifier=float(intel_res.composite_modifier) if intel_res else 0.0,
+            nvdr_modifier=float(nvdr_res.get("score_modifier") or 0.0) if nvdr_res else 0.0,
+        )
         try:
             entry_vol_row = conn.execute(
                 "SELECT volume FROM price_bar WHERE symbol=? ORDER BY date DESC LIMIT 1",
@@ -851,6 +1069,17 @@ def explain_candidates(
         if config.fingerprint_block
         else {}
     )
+    calibration_table = None
+    if config.use_calibrated_prior:
+        from scripts import expectancy_calibrator
+
+        calibration_table = expectancy_calibrator.ledger_calibration_table(
+            conn,
+            market=config.market,
+            horizon_days=20,
+            min_samples=config.calibration_min_samples,
+        )
+    bench_cache: dict[str, list[dict[str, Any]]] = {}
 
     passed: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
@@ -923,21 +1152,71 @@ def explain_candidates(
                 "reject_reasons": dual.get("reject_reasons") or [],
                 "gates": dual.get("gates") or {},
             }
+        stock_bars = (
+            _load_symbol_bars(conn, symbol, as_of=_as_of(config))
+            if (
+                config.enrich_features_from_bars
+                or config.use_intelligence_filter
+                or config.use_nvdr_filter
+            )
+            else []
+        )
+        row_mkt = str(row["market"] or config.market or "TH").upper()
+        if row_mkt not in bench_cache:
+            bench_cache[row_mkt] = (
+                _load_benchmark_bars(conn, market=row_mkt, as_of=_as_of(config))
+                if config.use_intelligence_filter
+                else []
+            )
         use_sec_filter = source_rule.get(
             "use_sector_filter", getattr(config, "use_sector_filter", False)
         )
-        if use_sec_filter and (row["market"] or "").upper() == "TH":
+        if use_sec_filter:
             min_rel = float(
                 source_rule.get(
                     "min_sector_relative_return",
                     getattr(config, "min_sector_relative_return", -2.0),
                 )
             )
-            if not _check_sector_rs_alignment(conn, symbol, _as_of(config), min_rel):
+            if not _check_sector_rs_alignment(
+                conn, symbol, _as_of(config), min_rel, market=row_mkt
+            ):
                 reasons.append("weak_sector_rs")
+        intel_res = _evaluate_intelligence_for_row(
+            conn, row, config, stock_bars, bench_cache[row_mkt]
+        )
+        if intel_res is not None and (intel_res.disqualified or not intel_res.passed):
+            gate_name = str((intel_res.details or {}).get("gate") or "disqualified").lower()
+            reasons.append(f"intelligence:{gate_name}")
+        nvdr_res = _evaluate_nvdr_for_row(conn, row, config, stock_bars)
+        if nvdr_res is not None and nvdr_res.get("is_bull_trap"):
+            reasons.append("nvdr_bull_trap")
+        cal_prior = None
+        if calibration_table is not None:
+            from scripts import expectancy_calibrator
+
+            cal_prior = expectancy_calibrator.lookup_calibrated_prior(
+                calibration_table,
+                row["source_skill"],
+                row["raw_score"],
+                min_samples=config.calibration_min_samples,
+            )
         prices = _derive_prices(row, config, conn=conn)
         candidate = _candidate_from_prices(row, config, prices) if prices else None
-        trace = _decision_trace(conn, row, candidate, config) if candidate is not None else None
+        trace = (
+            _decision_trace(
+                conn,
+                row,
+                candidate,
+                config,
+                stock_bars=stock_bars,
+                calibrated_prior=cal_prior,
+                intelligence_modifier=float(intel_res.composite_modifier) if intel_res else 0.0,
+                nvdr_modifier=float(nvdr_res.get("score_modifier") or 0.0) if nvdr_res else 0.0,
+            )
+            if candidate is not None
+            else None
+        )
         if trace is not None:
             base["decision_trace"] = trace
             base["decision_score"] = trace["components"]["decision_score"]

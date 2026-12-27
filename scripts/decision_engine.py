@@ -9,6 +9,7 @@ decision that opened it.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 
@@ -40,6 +41,121 @@ def _normalise_range(value: float | None, low: float, high: float) -> float | No
     if high == low:
         return 0.5
     return _clip((value - low) / (high - low))
+
+
+def _wilder_rsi(closes: Sequence[float], period: int = 14) -> float | None:
+    if len(closes) < period + 1:
+        return None
+    gains: list[float] = []
+    losses: list[float] = []
+    for i in range(1, period + 1):
+        delta = closes[i] - closes[i - 1]
+        gains.append(max(delta, 0.0))
+        losses.append(max(-delta, 0.0))
+    avg_gain = sum(gains) / period
+    avg_loss = sum(losses) / period
+    for i in range(period + 1, len(closes)):
+        delta = closes[i] - closes[i - 1]
+        gain = max(delta, 0.0)
+        loss = max(-delta, 0.0)
+        avg_gain = ((avg_gain * (period - 1)) + gain) / period
+        avg_loss = ((avg_loss * (period - 1)) + loss) / period
+    if avg_loss == 0:
+        return 100.0
+    rs = avg_gain / avg_loss
+    return round(100.0 - (100.0 / (1.0 + rs)), 4)
+
+
+def compute_features_from_bars(
+    bars: Sequence[Mapping[str, Any]] | None,
+) -> dict[str, float | None]:
+    """Compute technical features from chronological OHLCV bars."""
+    empty: dict[str, float | None] = {
+        "price": None,
+        "sma20": None,
+        "sma50": None,
+        "sma200": None,
+        "sma200_slope": None,
+        "rsi": None,
+        "perf_1m": None,
+        "perf_3m": None,
+        "volume": None,
+        "avg_volume": None,
+        "dollar_volume": None,
+    }
+    if not bars:
+        return empty
+
+    closes: list[float] = []
+    volumes: list[float] = []
+    dollar_vols: list[float] = []
+    for bar in bars:
+        close = _number(bar.get("close"))
+        if close is None or close <= 0:
+            continue
+        closes.append(close)
+        vol = _number(bar.get("volume"))
+        if vol is not None and vol >= 0:
+            volumes.append(vol)
+            dollar_vols.append(close * vol)
+
+    if not closes:
+        return empty
+
+    sma20 = round(sum(closes[-20:]) / 20.0, 4) if len(closes) >= 20 else None
+    sma50 = round(sum(closes[-50:]) / 50.0, 4) if len(closes) >= 50 else None
+    sma200 = round(sum(closes[-200:]) / 200.0, 4) if len(closes) >= 200 else None
+    sma200_slope = None
+    if len(closes) >= 220:
+        prev_sma200 = sum(closes[-220:-20]) / 200.0
+        sma200_slope = round(sma200 - prev_sma200, 4) if sma200 is not None else None
+    perf_1m = (
+        round((closes[-1] / closes[-22] - 1.0) * 100.0, 4)
+        if len(closes) >= 22 and closes[-22] > 0
+        else None
+    )
+    perf_3m = (
+        round((closes[-1] / closes[-64] - 1.0) * 100.0, 4)
+        if len(closes) >= 64 and closes[-64] > 0
+        else None
+    )
+    last_vol = _number(bars[-1].get("volume"))
+    avg_vol = round(sum(volumes[-20:]) / len(volumes[-20:]), 2) if len(volumes) >= 5 else None
+    dollar_vol = (
+        round(sum(dollar_vols[-20:]) / len(dollar_vols[-20:]), 2) if len(dollar_vols) >= 5 else None
+    )
+
+    return {
+        "price": round(closes[-1], 4),
+        "sma20": sma20,
+        "sma50": sma50,
+        "sma200": sma200,
+        "sma200_slope": sma200_slope,
+        "rsi": _wilder_rsi(closes, 14),
+        "perf_1m": perf_1m,
+        "perf_3m": perf_3m,
+        "volume": round(last_vol, 2) if last_vol is not None and last_vol >= 0 else None,
+        "avg_volume": avg_vol,
+        "dollar_volume": dollar_vol,
+    }
+
+
+def enrich_payload_with_bars(
+    payload: dict[str, Any] | None,
+    bars: Sequence[Mapping[str, Any]] | None,
+) -> dict[str, Any]:
+    """Backfill only missing payload keys from historical OHLCV bars."""
+    merged = dict(payload or {})
+    if not bars:
+        return merged
+    computed = compute_features_from_bars(bars)
+    for key, val in computed.items():
+        if val is None:
+            continue
+        existing = merged.get(key)
+        if existing is None or existing == "":
+            merged[key] = val
+    return merged
 
 
 def extract_features(payload: dict[str, Any] | None) -> dict[str, float | None]:
@@ -174,39 +290,15 @@ def evaluate_signal(context: dict[str, Any]) -> dict[str, Any]:
     stop = float(context["stop"])
     target = float(context["target"])
     bps = float(context.get("transaction_cost_bps") or 0.0)
-    features = extract_features(context.get("payload"))
+    raw_payload = context.get("payload")
+    bars = context.get("bars")
+    payload = enrich_payload_with_bars(raw_payload, bars) if bars else raw_payload
+    features = extract_features(payload)
     history = context.get("history") or {}
     closed_count = int(history.get("closed_count") or 0)
     wins = int(history.get("wins") or 0)
     losses = int(history.get("losses") or 0)
     sum_realized_r = float(history.get("sum_realized_r") or 0.0)
-
-    # Bayesian shrinkage keeps a two-trade profile from becoming a permanent
-    # blacklist while still lowering its expected value immediately.
-    prior_n = 5.0
-    posterior_win_rate = (wins + prior_n * 0.5) / (closed_count + prior_n)
-    posterior_avg_r = sum_realized_r / (closed_count + prior_n)
-
-    risk = entry - stop
-    gross_reward_r = (target - entry) / risk if risk > 0 else 0.0
-    round_trip_cost = (entry + target) * bps / 10_000
-    round_trip_cost_r = round_trip_cost / risk if risk > 0 else 0.0
-    net_reward_r = gross_reward_r - round_trip_cost_r
-    expected_loss_r = (
-        float(history["avg_loss_r"]) if history.get("avg_loss_r") is not None and losses else -1.0
-    )
-    expected_net_r = posterior_win_rate * net_reward_r + (1 - posterior_win_rate) * expected_loss_r
-
-    failed: list[str] = []
-    confirmation = features.get("confirmation_score")
-    if confirmation is not None and confirmation < float(
-        context.get("min_confirmation_score", 0.6)
-    ):
-        failed.append("reversal_not_confirmed")
-    if expected_net_r < float(context.get("min_expected_net_r", 0.0)):
-        failed.append("negative_expected_net_edge")
-    if context.get("cooldown_active"):
-        failed.append("symbol_cooldown_after_loss")
 
     raw_score = _number(context.get("raw_score")) or 0.0
     if 80.0 <= raw_score < 90.0:
@@ -217,13 +309,100 @@ def evaluate_signal(context: dict[str, Any]) -> dict[str, Any]:
         score_prior = 0.52
     else:
         score_prior = 0.45
-    predicted_probability = round(
-        _clip(0.5 * posterior_win_rate + 0.5 * score_prior, 0.05, 0.95), 4
+
+    use_calibrated_prior = bool(context.get("use_calibrated_prior", False))
+    cal_min_samples = int(context.get("calibration_min_samples", 10))
+    calibrated_prior = context.get("calibrated_prior")
+    cal_wr = None
+    if use_calibrated_prior and isinstance(calibrated_prior, Mapping):
+        cand_wr = _number(calibrated_prior.get("win_rate"))
+        cand_n = int(calibrated_prior.get("sample_size") or 0)
+        if cand_wr is not None and 0.0 < cand_wr < 1.0 and cand_n >= cal_min_samples:
+            cal_wr = cand_wr
+
+    # Bayesian shrinkage keeps a two-trade profile from becoming a permanent
+    # blacklist while still lowering its expected value immediately.
+    prior_n = 5.0
+    anchor_wr = cal_wr if cal_wr is not None else 0.5
+    posterior_win_rate = (wins + prior_n * anchor_wr) / (closed_count + prior_n)
+    posterior_avg_r = sum_realized_r / (closed_count + prior_n)
+
+    if cal_wr is not None:
+        predicted_probability = round(_clip(posterior_win_rate, 0.05, 0.95), 4)
+        edge_win_prob = predicted_probability
+    else:
+        predicted_probability = round(
+            _clip(0.5 * posterior_win_rate + 0.5 * score_prior, 0.05, 0.95), 4
+        )
+        edge_win_prob = posterior_win_rate
+
+    risk = entry - stop
+    gross_reward_r = (target - entry) / risk if risk > 0 else 0.0
+    round_trip_cost = (entry + target) * bps / 10_000
+    round_trip_cost_r = round_trip_cost / risk if risk > 0 else 0.0
+    net_reward_r = gross_reward_r - round_trip_cost_r
+
+    scale_out_r = _number(context.get("scale_out_r"))
+    scale_out_fraction = _number(context.get("scale_out_fraction"))
+    if (
+        scale_out_r is not None
+        and scale_out_fraction is not None
+        and 0.0 < scale_out_fraction < 1.0
+        and 0.0 < scale_out_r < net_reward_r
+    ):
+        t1_net_r = scale_out_r - round_trip_cost_r
+        effective_reward_r = (
+            scale_out_fraction * t1_net_r + (1.0 - scale_out_fraction) * net_reward_r
+        )
+    else:
+        effective_reward_r = net_reward_r
+
+    expected_loss_r = (
+        float(history["avg_loss_r"]) if history.get("avg_loss_r") is not None and losses else -1.0
     )
+    expected_net_r = edge_win_prob * effective_reward_r + (1 - edge_win_prob) * expected_loss_r
+
+    failed: list[str] = []
+    confirmation = features.get("confirmation_score")
+    if confirmation is None and bool(context.get("require_confirmation_features", False)):
+        failed.append("missing_confirmation_features")
+    elif confirmation is not None and confirmation < float(
+        context.get("min_confirmation_score", 0.6)
+    ):
+        failed.append("reversal_not_confirmed")
+    if expected_net_r < float(context.get("min_expected_net_r", 0.0)):
+        failed.append("negative_expected_net_edge")
+    if context.get("cooldown_active"):
+        failed.append("symbol_cooldown_after_loss")
+
+    intelligence_modifier = max(
+        -15.0, min(15.0, _number(context.get("intelligence_modifier")) or 0.0)
+    )
+    nvdr_modifier = max(-15.0, min(15.0, _number(context.get("nvdr_modifier")) or 0.0))
 
     confirmation_adjustment = (confirmation - 0.5) * 20 if confirmation is not None else 0.0
     behavior_adjustment = posterior_avg_r * 10
-    decision_score = raw_score + confirmation_adjustment + behavior_adjustment + expected_net_r * 5
+    decision_score = (
+        raw_score
+        + confirmation_adjustment
+        + behavior_adjustment
+        + expected_net_r * 5
+        + intelligence_modifier
+        + nvdr_modifier
+    )
+
+    raw_confluence = context.get("confluence")
+    if isinstance(raw_confluence, Mapping):
+        confluence = dict(raw_confluence)
+    else:
+        confluence = {
+            "macro_sector": context.get("regime_recommendation"),
+            "fundamental_event": (
+                round(intelligence_modifier, 2) if intelligence_modifier != 0.0 else None
+            ),
+            "technical_flow": (round(confirmation, 4) if confirmation is not None else None),
+            "risk_reward": round(effective_reward_r, 4),
+        }
 
     return {
         "version": "dynamic-v1",
@@ -232,7 +411,9 @@ def evaluate_signal(context: dict[str, Any]) -> dict[str, Any]:
         "market": context.get("market"),
         "source_skill": context.get("source_skill"),
         "predicted_probability": predicted_probability,
+        "prior_source": "calibrated" if cal_wr is not None else "score_lookup",
         "features": features,
+        "confluence": confluence,
         "history": {
             "closed_count": closed_count,
             "wins": wins,
@@ -250,13 +431,17 @@ def evaluate_signal(context: dict[str, Any]) -> dict[str, Any]:
             "gross_reward_r": round(gross_reward_r, 4),
             "round_trip_cost_r": round(round_trip_cost_r, 4),
             "net_reward_r": round(net_reward_r, 4),
+            "effective_reward_r": round(effective_reward_r, 4),
         },
         "components": {
             "raw_score": round(raw_score, 4),
             "predicted_probability": predicted_probability,
             "confirmation_adjustment": round(confirmation_adjustment, 4),
             "behavior_adjustment": round(behavior_adjustment, 4),
+            "intelligence_modifier": round(intelligence_modifier, 4),
+            "nvdr_modifier": round(nvdr_modifier, 4),
             "gross_reward_r": round(gross_reward_r, 4),
+            "effective_reward_r": round(effective_reward_r, 4),
             "expected_net_r": round(expected_net_r, 4),
             "decision_score": round(decision_score, 4),
         },

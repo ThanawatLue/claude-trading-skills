@@ -129,3 +129,104 @@ def test_evaluate_stock_intelligence_full_pipeline():
             assert res.passed is True
             assert res.disqualified is False
             assert res.composite_modifier >= 0.0
+
+
+def test_evaluate_stock_intelligence_offline_mode_no_network():
+    """Verify allow_network=False runs SOE, local earnings, SMA200, liquidity, and RS with zero HTTP."""
+    import sqlite3
+    from datetime import date
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE earnings_scan (symbol TEXT, checked_at TEXT, found_date TEXT, timing TEXT)"
+    )
+    conn.execute(
+        "INSERT INTO earnings_scan VALUES (?, ?, ?, ?)",
+        ("NVDA", "2026-12-27T00:00:00", "2026-12-30", "amc"),
+    )
+    conn.commit()
+
+    with (
+        patch(
+            "scripts.market_intelligence_filter.check_earnings_gate",
+            side_effect=AssertionError("network earnings must not be called"),
+        ),
+        patch(
+            "scripts.market_intelligence_filter.check_news_red_flags",
+            side_effect=AssertionError("network news must not be called"),
+        ),
+    ):
+        # 1. SOE blocked
+        soe = evaluate_stock_intelligence(
+            symbol="PBR.A",
+            price=18.5,
+            market="US",
+            allow_network=False,
+            conn=conn,
+            as_of=date(2026, 12, 27),
+        )
+        assert soe.passed is False
+        assert soe.disqualified is True
+        assert soe.details["gate"] == "STATE_OWNED_ADR"
+
+        # 2. Local imminent earnings blocked
+        earn = evaluate_stock_intelligence(
+            symbol="NVDA",
+            price=135.0,
+            market="US",
+            allow_network=False,
+            conn=conn,
+            as_of=date(2026, 12, 27),
+        )
+        assert earn.passed is False
+        assert earn.disqualified is True
+        assert earn.details["gate"] == "EARNINGS_PROXIMITY"
+
+        # 3. Overhead supply blocked
+        supply = evaluate_stock_intelligence(
+            symbol="AAPL",
+            price=100.0,
+            market="US",
+            sma_200=102.5,
+            sma_200_slope=-0.8,
+            allow_network=False,
+            conn=conn,
+            as_of=date(2026, 12, 27),
+        )
+        assert supply.passed is False
+        assert supply.details["gate"] == "OVERHEAD_SUPPLY"
+
+        # 4. Low liquidity blocked
+        liq = evaluate_stock_intelligence(
+            symbol="AAPL",
+            price=100.0,
+            market="US",
+            dollar_volume=1_000_000.0,
+            allow_network=False,
+            conn=conn,
+            as_of=date(2026, 12, 27),
+        )
+        assert liq.passed is False
+        assert liq.details["gate"] == "LIQUIDITY_FLOOR"
+
+        # 5. Clean leader passes with RS bonus
+        stock_bars = pd.Series([100.0 + i * 1.0 for i in range(25)])
+        bench_bars = pd.Series([500.0 + i * 0.5 for i in range(25)])
+        ok = evaluate_stock_intelligence(
+            symbol="MSFT",
+            price=420.0,
+            market="US",
+            dollar_volume=80_000_000.0,
+            sma_200=390.0,
+            sma_200_slope=1.2,
+            stock_bars=stock_bars,
+            benchmark_bars=bench_bars,
+            allow_network=False,
+            conn=conn,
+            as_of=date(2026, 12, 27),
+        )
+        assert ok.passed is True
+        assert ok.disqualified is False
+        assert ok.rs_rating >= 75.0
+        assert ok.composite_modifier >= 15.0
+    conn.close()

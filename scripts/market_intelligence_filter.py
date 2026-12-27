@@ -18,9 +18,10 @@ from __future__ import annotations
 
 import argparse
 import logging
+import sqlite3
 import sys
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -319,6 +320,49 @@ def check_liquidity_floor(dollar_volume: float, market: str = "TH") -> GateResul
     return GateResult(passed=True, score_modifier=0.0)
 
 
+def check_local_earnings_gate(
+    conn: sqlite3.Connection | None,
+    symbol: str,
+    *,
+    as_of: date | None = None,
+    min_days: int = 7,
+) -> GateResult:
+    """Check cached SQLite earnings_scan table without any network access."""
+    if conn is None:
+        return GateResult(passed=True, reason="No local DB for earnings check", score_modifier=0.0)
+    sym_upper = symbol.upper().strip()
+    candidates = list(dict.fromkeys([sym_upper, sym_upper.replace(".BK", ""), f"{sym_upper}.BK"]))
+    placeholders = ",".join("?" for _ in candidates)
+    try:
+        row = conn.execute(
+            f"""SELECT found_date FROM earnings_scan
+                WHERE UPPER(symbol) IN ({placeholders})
+                  AND found_date IS NOT NULL
+                  AND found_date != ''
+                ORDER BY checked_at DESC
+                LIMIT 1""",
+            candidates,
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return GateResult(passed=True, reason="No local earnings_scan table", score_modifier=0.0)
+    if not row:
+        return GateResult(passed=True, reason="No imminent local earnings", score_modifier=0.0)
+    found_raw = str(row[0])[:10]
+    try:
+        found_dt = date.fromisoformat(found_raw)
+    except ValueError:
+        return GateResult(passed=True, reason="Invalid local earnings date", score_modifier=0.0)
+    ref_dt = as_of or datetime.now(timezone.utc).date()
+    diff_days = (found_dt - ref_dt).days
+    if 0 <= diff_days <= min_days:
+        return GateResult(
+            passed=False,
+            reason=f"Binary event risk: Earnings in {diff_days}d ({found_raw}).",
+            score_modifier=-25.0,
+        )
+    return GateResult(passed=True, reason="No imminent local earnings", score_modifier=0.0)
+
+
 def evaluate_stock_intelligence(
     symbol: str,
     price: float,
@@ -328,6 +372,10 @@ def evaluate_stock_intelligence(
     sma_200_slope: float = 0.0,
     stock_bars: pd.Series | None = None,
     benchmark_bars: pd.Series | None = None,
+    *,
+    allow_network: bool = True,
+    conn: sqlite3.Connection | None = None,
+    as_of: date | None = None,
 ) -> IntelligenceResult:
     """Execute the full pre-trade intelligence pipeline on a prospective candidate."""
     market_clean = market.upper()
@@ -347,7 +395,10 @@ def evaluate_stock_intelligence(
         )
 
     # 2. Earnings Calendar Gate
-    earnings_gate = check_earnings_gate(symbol)
+    if allow_network:
+        earnings_gate = check_earnings_gate(symbol)
+    else:
+        earnings_gate = check_local_earnings_gate(conn, symbol, as_of=as_of)
     if not earnings_gate.passed:
         return IntelligenceResult(
             symbol=symbol,
@@ -361,7 +412,10 @@ def evaluate_stock_intelligence(
         )
 
     # 3. News Sentiment & Red-Flag Gate
-    news_res = check_news_red_flags(symbol)
+    if allow_network:
+        news_res = check_news_red_flags(symbol)
+    else:
+        news_res = NewsScanResult(is_clean=True, red_flags=[], score_modifier=0.0, headlines=[])
     if not news_res.is_clean:
         return IntelligenceResult(
             symbol=symbol,

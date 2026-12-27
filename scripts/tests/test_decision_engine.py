@@ -156,3 +156,186 @@ def test_extract_features_canslim_component_confirmation() -> None:
     assert features["trend_score"] is not None and features["trend_score"] > 0.60
     assert features["reversal_score"] is not None and features["reversal_score"] > 0.80
     assert features["confirmation_score"] is not None and features["confirmation_score"] >= 0.65
+
+
+def _make_uptrend_bars(count: int = 75, start_close: float = 10.0) -> list[dict[str, float]]:
+    bars: list[dict[str, float]] = []
+    for i in range(count):
+        close = round(start_close + i * 0.08, 4)
+        bars.append(
+            {
+                "date": f"2026-01-{(i % 28) + 1:02d}",
+                "open": round(close - 0.04, 4),
+                "high": round(close + 0.12, 4),
+                "low": round(close - 0.12, 4),
+                "close": close,
+                "volume": 1_000_000.0 + (i * 5_000.0),
+            }
+        )
+    return bars
+
+
+def test_compute_and_enrich_features_from_bars_preserves_explicit_values() -> None:
+    from scripts.decision_engine import compute_features_from_bars, enrich_payload_with_bars
+
+    bars = _make_uptrend_bars(75)
+    computed = compute_features_from_bars(bars)
+
+    assert computed["price"] == bars[-1]["close"]
+    assert computed["sma20"] is not None
+    assert computed["sma50"] is not None
+    assert computed["sma200"] is None
+    assert computed["rsi"] is not None and 50.0 < computed["rsi"] <= 100.0
+    assert computed["perf_1m"] is not None and computed["perf_1m"] > 0
+    assert computed["perf_3m"] is not None and computed["perf_3m"] > 0
+    assert computed["avg_volume"] is not None and computed["avg_volume"] > 0
+    assert computed["dollar_volume"] is not None and computed["dollar_volume"] > 0
+
+    enriched = enrich_payload_with_bars({"rsi": 42.5, "sma20": None}, bars)
+    assert enriched["rsi"] == 42.5  # explicit value preserved
+    assert enriched["sma20"] == computed["sma20"]  # missing value backfilled
+    assert enriched["sma50"] == computed["sma50"]
+
+
+def test_evaluate_signal_enriches_empty_payload_from_bars() -> None:
+    bars = _make_uptrend_bars(75)
+    trace = evaluate_signal(
+        {
+            "symbol": "CENTEL.BK",
+            "market": "TH",
+            "source_skill": "canslim-screener",
+            "raw_score": 82.0,
+            "payload": {},
+            "bars": bars,
+            "entry": bars[-1]["close"],
+            "stop": round(bars[-1]["close"] * 0.95, 4),
+            "target": round(bars[-1]["close"] * 1.125, 4),
+            "require_confirmation_features": True,
+            "history": {"closed_count": 0, "wins": 0, "losses": 0, "sum_realized_r": 0},
+        }
+    )
+
+    assert trace["features"]["sma20"] is not None
+    assert trace["features"]["sma50"] is not None
+    assert trace["features"]["rsi"] is not None
+    assert trace["features"]["confirmation_score"] is not None
+    assert "missing_confirmation_features" not in trace["gates"]["failed"]
+    assert "confluence" in trace
+
+
+def test_evaluate_signal_blocks_missing_confirmation_when_required() -> None:
+    trace = evaluate_signal(
+        {
+            "symbol": "CENTEL.BK",
+            "market": "TH",
+            "source_skill": "canslim-screener",
+            "raw_score": 82.0,
+            "payload": {},
+            "entry": 44.75,
+            "stop": 42.25,
+            "target": 51.0,
+            "require_confirmation_features": True,
+            "history": {"closed_count": 0, "wins": 0, "losses": 0, "sum_realized_r": 0},
+        }
+    )
+
+    assert trace["features"]["confirmation_score"] is None
+    assert "missing_confirmation_features" in trace["gates"]["failed"]
+    assert trace["decision"] == "hold"
+
+
+def test_evaluate_signal_scale_out_payoff_reduces_effective_reward() -> None:
+    common = {
+        "symbol": "AAPL",
+        "market": "US",
+        "source_skill": "vcp-screener",
+        "raw_score": 85.0,
+        "payload": {},
+        "entry": 100.0,
+        "stop": 95.0,
+        "target": 112.5,  # 2.5R
+        "transaction_cost_bps": 10.0,
+        "history": {"closed_count": 0, "wins": 0, "losses": 0, "sum_realized_r": 0},
+    }
+    binary = evaluate_signal(common)
+    scaled = evaluate_signal({**common, "scale_out_r": 1.5, "scale_out_fraction": 0.5})
+
+    assert scaled["execution"]["effective_reward_r"] < binary["execution"]["net_reward_r"]
+    assert scaled["components"]["expected_net_r"] < binary["components"]["expected_net_r"]
+
+
+def test_evaluate_signal_uses_calibrated_prior_only_with_sufficient_samples() -> None:
+    common = {
+        "symbol": "MSFT",
+        "market": "US",
+        "source_skill": "vcp-screener",
+        "raw_score": 85.0,
+        "payload": {},
+        "entry": 100.0,
+        "stop": 95.0,
+        "target": 110.0,
+        "use_calibrated_prior": True,
+        "calibration_min_samples": 10,
+        "history": {"closed_count": 0, "wins": 0, "losses": 0, "sum_realized_r": 0},
+    }
+    # Sufficient empirical sample (win_rate=0.30) shifts probability down & expected R negative
+    calibrated = evaluate_signal(
+        {
+            **common,
+            "calibrated_prior": {"win_rate": 0.30, "sample_size": 15, "bucket": "80-89"},
+        }
+    )
+    assert calibrated["predicted_probability"] == 0.3
+    assert calibrated["components"]["expected_net_r"] < 0
+    assert "negative_expected_net_edge" in calibrated["gates"]["failed"]
+
+    # Insufficient sample falls back to legacy formula (0.5435)
+    fallback = evaluate_signal(
+        {
+            **common,
+            "calibrated_prior": {"win_rate": 0.30, "sample_size": 4, "bucket": "80-89"},
+        }
+    )
+    assert fallback["predicted_probability"] == 0.5435
+
+
+def test_evaluate_signal_incorporates_intelligence_and_nvdr_modifiers() -> None:
+    base = evaluate_signal(
+        {
+            "symbol": "PTT.BK",
+            "market": "TH",
+            "source_skill": "vcp-screener",
+            "raw_score": 80.0,
+            "payload": {},
+            "entry": 30.0,
+            "stop": 28.5,
+            "target": 33.75,
+            "history": {"closed_count": 0, "wins": 0, "losses": 0, "sum_realized_r": 0},
+        }
+    )
+    boosted = evaluate_signal(
+        {
+            "symbol": "PTT.BK",
+            "market": "TH",
+            "source_skill": "vcp-screener",
+            "raw_score": 80.0,
+            "payload": {},
+            "entry": 30.0,
+            "stop": 28.5,
+            "target": 33.75,
+            "intelligence_modifier": 25.0,  # clamped to 15.0
+            "nvdr_modifier": 10.0,
+            "history": {"closed_count": 0, "wins": 0, "losses": 0, "sum_realized_r": 0},
+        }
+    )
+    assert boosted["components"]["intelligence_modifier"] == 15.0
+    assert boosted["components"]["nvdr_modifier"] == 10.0
+    assert boosted["components"]["decision_score"] == round(
+        base["components"]["decision_score"] + 25.0, 4
+    )
+    assert set(boosted["confluence"].keys()) == {
+        "macro_sector",
+        "fundamental_event",
+        "technical_flow",
+        "risk_reward",
+    }

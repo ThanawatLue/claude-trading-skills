@@ -448,7 +448,181 @@ def signals_from_file(path: str | Path) -> list[SignalRecord]:
     return signals
 
 
-def ingest_signal_files(conn: sqlite3.Connection, paths: list[str | Path]) -> dict[str, int]:
+def _compute_symbol_atr_pct_for_ledger(
+    conn: sqlite3.Connection,
+    symbol: str,
+    signal_date: str | None = None,
+) -> float | None:
+    sym_upper = symbol.upper().strip()
+    candidates = list(dict.fromkeys([sym_upper, sym_upper.replace(".BK", ""), f"{sym_upper}.BK"]))
+    rows = None
+    for key in candidates:
+        if not key:
+            continue
+        try:
+            where = ["symbol = ?", "high IS NOT NULL", "low IS NOT NULL", "close IS NOT NULL"]
+            params: list[Any] = [key]
+            if signal_date:
+                where.append("date <= ?")
+                params.append(str(signal_date)[:10])
+            found = conn.execute(
+                f"SELECT high, low, close FROM price_bar WHERE {' AND '.join(where)} ORDER BY date ASC",
+                params,
+            ).fetchall()
+            if found and len(found) >= 15:
+                rows = found
+                break
+        except sqlite3.OperationalError:
+            return None
+    if not rows or len(rows) < 15:
+        return None
+    recent = rows[-15:]
+    tr_list: list[float] = []
+    for i in range(1, len(recent)):
+        try:
+            hi = float(recent[i]["high"])
+            lo = float(recent[i]["low"])
+            prev_c = float(recent[i - 1]["close"])
+            tr_list.append(max(hi - lo, abs(hi - prev_c), abs(lo - prev_c)))
+        except (TypeError, ValueError):
+            continue
+    if len(tr_list) < 14:
+        return None
+    try:
+        last_close = float(recent[-1]["close"])
+    except (TypeError, ValueError):
+        return None
+    if last_close <= 0:
+        return None
+    return (sum(tr_list[-14:]) / 14.0) / last_close * 100.0
+
+
+def derive_risk_levels_for_signal(
+    conn: sqlite3.Connection,
+    symbol: str,
+    entry_price: float,
+    *,
+    signal_date: str | None = None,
+    default_stop_pct: float = 5.0,
+    target_r: float = 2.0,
+    atr_multiplier: float = 1.2,
+    stop_pct_min: float = 4.5,
+    stop_pct_cap: float = 7.0,
+) -> tuple[float, float]:
+    """Derive ATR-based (clamped) stop and target prices, falling back to default_stop_pct."""
+    atr_pct = _compute_symbol_atr_pct_for_ledger(conn, symbol, signal_date)
+    if atr_pct is not None and atr_pct > 0:
+        eff_stop_pct = max(stop_pct_min, min(stop_pct_cap, atr_multiplier * atr_pct))
+    else:
+        eff_stop_pct = float(default_stop_pct)
+    risk = float(entry_price) * (eff_stop_pct / 100.0)
+    stop_price = round(float(entry_price) - risk, 4)
+    target_price = round(float(entry_price) + risk * float(target_r), 4)
+    return stop_price, target_price
+
+
+def _with_derived_risk(conn: sqlite3.Connection, signal: SignalRecord) -> SignalRecord:
+    if not signal.entry_price or signal.entry_price <= 0:
+        return signal
+    if signal.stop_price is not None and signal.target_price is not None:
+        return signal
+    d_stop, d_target = derive_risk_levels_for_signal(
+        conn,
+        signal.symbol,
+        float(signal.entry_price),
+        signal_date=signal.signal_date,
+    )
+    stop_val = signal.stop_price if signal.stop_price is not None else d_stop
+    if signal.target_price is not None:
+        target_val = signal.target_price
+    elif signal.stop_price is not None and float(signal.entry_price) > float(signal.stop_price):
+        target_val = round(
+            float(signal.entry_price)
+            + (float(signal.entry_price) - float(signal.stop_price)) * 2.0,
+            4,
+        )
+    else:
+        target_val = d_target
+    return SignalRecord(
+        signal_id=signal.signal_id,
+        symbol=signal.symbol,
+        source_skill=signal.source_skill,
+        signal_date=signal.signal_date,
+        market=signal.market,
+        direction=signal.direction,
+        raw_score=signal.raw_score,
+        entry_price=signal.entry_price,
+        stop_price=stop_val,
+        target_price=target_val,
+        status=signal.status,
+        thesis_id=signal.thesis_id,
+        origin_file=signal.origin_file,
+        payload=signal.payload,
+    )
+
+
+def backfill_missing_risk_levels(
+    conn: sqlite3.Connection,
+    *,
+    market: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, int]:
+    """Populate missing stop_price / target_price on existing signal_ledger rows."""
+    where = [
+        "entry_price IS NOT NULL",
+        "entry_price > 0",
+        "(stop_price IS NULL OR target_price IS NULL)",
+    ]
+    params: list[Any] = []
+    if market:
+        where.append("UPPER(market) = ?")
+        params.append(market.upper())
+    rows = conn.execute(
+        f"""SELECT signal_id, symbol, signal_date, entry_price, stop_price, target_price
+            FROM signal_ledger
+            WHERE {" AND ".join(where)}""",
+        params,
+    ).fetchall()
+    updated = 0
+    now = now_iso()
+    for row in rows:
+        entry = as_float(row["entry_price"])
+        if not entry or entry <= 0:
+            continue
+        cur_stop = as_float(row["stop_price"])
+        cur_target = as_float(row["target_price"])
+        d_stop, d_target = derive_risk_levels_for_signal(
+            conn,
+            str(row["symbol"]),
+            entry,
+            signal_date=str(row["signal_date"]),
+        )
+        new_stop = cur_stop if cur_stop is not None else d_stop
+        if cur_target is not None:
+            new_target = cur_target
+        elif cur_stop is not None and entry > cur_stop:
+            new_target = round(entry + (entry - cur_stop) * 2.0, 4)
+        else:
+            new_target = d_target
+        if not dry_run:
+            conn.execute(
+                """UPDATE signal_ledger
+                   SET stop_price = ?, target_price = ?, updated_at = ?
+                   WHERE signal_id = ?""",
+                (new_stop, new_target, now, row["signal_id"]),
+            )
+        updated += 1
+    if not dry_run and updated:
+        conn.commit()
+    return {"scanned": len(rows), "updated": updated, "dry_run": int(dry_run)}
+
+
+def ingest_signal_files(
+    conn: sqlite3.Connection,
+    paths: list[str | Path],
+    *,
+    derive_missing_risk: bool = False,
+) -> dict[str, int]:
     files = 0
     total = 0
     inserted = 0
@@ -462,6 +636,8 @@ def ingest_signal_files(conn: sqlite3.Connection, paths: list[str | Path]) -> di
             continue
         files += 1
         for signal in signals:
+            if derive_missing_risk:
+                signal = _with_derived_risk(conn, signal)
             total += 1
             is_new = register_signal(conn, signal)
             inserted += int(is_new)
@@ -476,7 +652,10 @@ def ingest_signal_files(conn: sqlite3.Connection, paths: list[str | Path]) -> di
 
 
 def ingest_theses(
-    conn: sqlite3.Connection, theses_dir: str | Path = DEFAULT_THESES_DIR
+    conn: sqlite3.Connection,
+    theses_dir: str | Path = DEFAULT_THESES_DIR,
+    *,
+    derive_missing_risk: bool = False,
 ) -> dict[str, int]:
     total = 0
     inserted = 0
@@ -492,6 +671,8 @@ def ingest_theses(
         if signal is None:
             skipped += 1
             continue
+        if derive_missing_risk:
+            signal = _with_derived_risk(conn, signal)
         total += 1
         is_new = register_signal(conn, signal)
         inserted += int(is_new)
@@ -776,6 +957,10 @@ def run_cli(argv: list[str] | None = None) -> int:
     update.add_argument("--market", choices=["US", "TH"])
     update.add_argument("--horizons", default="5,20,60")
 
+    backfill = sub.add_parser("backfill-risk")
+    backfill.add_argument("--market", choices=["US", "TH"])
+    backfill.add_argument("--dry-run", action="store_true")
+
     summary = sub.add_parser("summary")
     summary.add_argument("--market", choices=["US", "TH"])
 
@@ -788,6 +973,8 @@ def run_cli(argv: list[str] | None = None) -> int:
         elif args.cmd == "update-outcomes":
             horizons = tuple(int(x.strip()) for x in args.horizons.split(",") if x.strip())
             result = update_outcomes(conn, horizons=horizons, market=args.market)
+        elif args.cmd == "backfill-risk":
+            result = backfill_missing_risk_levels(conn, market=args.market, dry_run=args.dry_run)
         else:
             result = {
                 "signals": get_signal_counts(conn, market=args.market),

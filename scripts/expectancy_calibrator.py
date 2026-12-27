@@ -174,6 +174,267 @@ def apply_calibration_to_source_rules(
     return updated
 
 
+def _score_bucket(raw_score: float | None) -> str:
+    if raw_score is None:
+        return "unknown"
+    try:
+        val = float(raw_score)
+    except (TypeError, ValueError):
+        return "unknown"
+    if val >= 90.0:
+        return "90+"
+    if val >= 80.0:
+        return "80-89"
+    if val >= 70.0:
+        return "70-79"
+    if val >= 60.0:
+        return "60-69"
+    return "<60"
+
+
+def _default_score_prior(raw_score: float | None) -> float:
+    if raw_score is None:
+        return 0.5
+    val = float(raw_score)
+    if val >= 90.0:
+        return 0.62
+    if val >= 80.0:
+        return 0.587
+    if val >= 75.0:
+        return 0.52
+    return 0.45
+
+
+def _normalize_skill(source: str | None) -> str:
+    return str(source or "unknown").strip().lower().replace("_", "-").replace(" ", "-")
+
+
+def ledger_calibration_table(
+    conn: sqlite3.Connection,
+    *,
+    market: str | None = None,
+    horizon_days: int = 20,
+    min_samples: int = 10,
+) -> dict[str, Any]:
+    """Compute empirical win-rate, return, R, and Brier score from completed outcomes."""
+    where = ["o.horizon_days = ?", "o.is_complete = 1", "o.return_pct IS NOT NULL"]
+    params: list[Any] = [int(horizon_days)]
+    if market:
+        where.append("UPPER(s.market) = ?")
+        params.append(market.upper())
+    try:
+        rows = conn.execute(
+            f"""SELECT s.source_skill, s.raw_score, s.payload_json,
+                       o.return_pct, o.mae_pct, o.mfe_pct, o.theoretical_r
+                FROM signal_ledger s
+                JOIN signal_outcome o ON o.signal_id = s.signal_id
+                WHERE {" AND ".join(where)}""",
+            params,
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return {
+            "market": market.upper() if market else None,
+            "horizon_days": int(horizon_days),
+            "min_samples": int(min_samples),
+            "total_samples": 0,
+            "brier_score": None,
+            "by_source": {},
+            "buckets": {},
+        }
+
+    grouped: dict[tuple[str, str], list[dict[str, float | None]]] = {}
+    by_source_all: dict[str, list[dict[str, float | None]]] = {}
+    by_bucket_all: dict[str, list[dict[str, float | None]]] = {}
+    all_brier: list[float] = []
+
+    for row in rows:
+        src = _normalize_skill(row[0])
+        raw_score = float(row[1]) if row[1] is not None else None
+        bucket = _score_bucket(raw_score)
+        ret = float(row[3])
+        mae = float(row[4]) if row[4] is not None else None
+        mfe = float(row[5]) if row[5] is not None else None
+        theo_r = float(row[6]) if row[6] is not None else None
+        pred = None
+        if row[2]:
+            try:
+                payload = json.loads(row[2])
+                if isinstance(payload, dict):
+                    raw_pred = payload.get("predicted_probability") or payload.get(
+                        "win_probability"
+                    )
+                    if raw_pred is not None:
+                        pred = float(raw_pred)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                pred = None
+        if pred is None or not (0.0 <= pred <= 1.0):
+            pred = _default_score_prior(raw_score)
+        outcome = 1.0 if ret > 0 else 0.0
+        brier = (pred - outcome) ** 2
+        all_brier.append(brier)
+        rec = {
+            "outcome": outcome,
+            "ret": ret,
+            "mae": mae,
+            "mfe": mfe,
+            "theo_r": theo_r,
+            "pred": pred,
+            "brier": brier,
+        }
+        grouped.setdefault((src, bucket), []).append(rec)
+        by_source_all.setdefault(src, []).append(rec)
+        by_bucket_all.setdefault(bucket, []).append(rec)
+
+    def _agg(items: list[dict[str, float | None]]) -> dict[str, Any]:
+        n = len(items)
+        wins = sum(1 for x in items if x["outcome"] == 1.0)
+        rets = [float(x["ret"]) for x in items if x["ret"] is not None]
+        maes = [float(x["mae"]) for x in items if x["mae"] is not None]
+        mfes = [float(x["mfe"]) for x in items if x["mfe"] is not None]
+        rs = [float(x["theo_r"]) for x in items if x["theo_r"] is not None]
+        briers = [float(x["brier"]) for x in items if x["brier"] is not None]
+        return {
+            "sample_size": n,
+            "wins": wins,
+            "win_rate": round(wins / n, 4) if n else None,
+            "avg_return_pct": round(sum(rets) / len(rets), 4) if rets else None,
+            "avg_theoretical_r": round(sum(rs) / len(rs), 4) if rs else None,
+            "avg_mae_pct": round(sum(maes) / len(maes), 4) if maes else None,
+            "avg_mfe_pct": round(sum(mfes) / len(mfes), 4) if mfes else None,
+            "brier_score": round(sum(briers) / len(briers), 4) if briers else None,
+            "is_reliable": n >= int(min_samples),
+        }
+
+    by_source: dict[str, dict[str, Any]] = {}
+    for src, items in sorted(by_source_all.items()):
+        src_map: dict[str, Any] = {"__all__": _agg(items)}
+        for (g_src, bucket), g_items in sorted(grouped.items()):
+            if g_src == src:
+                src_map[bucket] = _agg(g_items)
+        by_source[src] = src_map
+
+    buckets = {b: _agg(items) for b, items in sorted(by_bucket_all.items())}
+    return {
+        "market": market.upper() if market else None,
+        "horizon_days": int(horizon_days),
+        "min_samples": int(min_samples),
+        "total_samples": len(rows),
+        "brier_score": round(sum(all_brier) / len(all_brier), 4) if all_brier else None,
+        "by_source": by_source,
+        "buckets": buckets,
+    }
+
+
+def lookup_calibrated_prior(
+    table: Mapping[str, Any] | None,
+    source_skill: str | None,
+    raw_score: float | None,
+    *,
+    min_samples: int = 10,
+) -> dict[str, Any] | None:
+    """Return empirical win-rate prior for (source, score_bucket) or source aggregate."""
+    if not isinstance(table, Mapping):
+        return None
+    by_source = table.get("by_source")
+    if not isinstance(by_source, Mapping):
+        return None
+    src_map = by_source.get(_normalize_skill(source_skill))
+    if not isinstance(src_map, Mapping):
+        return None
+    bucket = _score_bucket(raw_score)
+    for key in (bucket, "__all__"):
+        entry = src_map.get(key)
+        if not isinstance(entry, Mapping):
+            continue
+        if (
+            int(entry.get("sample_size") or 0) >= int(min_samples)
+            and entry.get("win_rate") is not None
+        ):
+            return {
+                "source": _normalize_skill(source_skill),
+                "bucket": key,
+                "win_rate": float(entry["win_rate"]),
+                "sample_size": int(entry["sample_size"]),
+                "avg_theoretical_r": entry.get("avg_theoretical_r"),
+            }
+    return None
+
+
+def diagnose_mae_mfe(
+    conn: sqlite3.Connection,
+    *,
+    market: str | None = None,
+    horizon_days: int = 20,
+) -> dict[str, Any]:
+    """Separate entry timing failures from premature stop-outs using MAE/MFE."""
+    where = ["o.horizon_days = ?", "o.is_complete = 1"]
+    params: list[Any] = [int(horizon_days)]
+    if market:
+        where.append("UPPER(s.market) = ?")
+        params.append(market.upper())
+    try:
+        rows = conn.execute(
+            f"""SELECT s.entry_price, s.stop_price, o.mae_pct, o.mfe_pct, o.hit_stop
+                FROM signal_ledger s
+                JOIN signal_outcome o ON o.signal_id = s.signal_id
+                WHERE {" AND ".join(where)}""",
+            params,
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return {
+            "total_completed": 0,
+            "stopped_trades": 0,
+            "entry_failures": 0,
+            "premature_stops": 0,
+            "ambiguous_stops": 0,
+            "diagnosis": "insufficient_samples",
+        }
+
+    stopped = 0
+    entry_failures = 0
+    premature_stops = 0
+    ambiguous_stops = 0
+    for row in rows:
+        hit_stop = bool(row[4])
+        if not hit_stop:
+            continue
+        entry = float(row[0]) if row[0] is not None else None
+        stop = float(row[1]) if row[1] is not None else None
+        mfe = float(row[3]) if row[3] is not None else None
+        if entry and stop and entry > stop > 0:
+            risk_pct = (entry - stop) / entry
+        else:
+            risk_pct = 0.05
+        if risk_pct <= 0:
+            continue
+        stopped += 1
+        mfe_r = (mfe / risk_pct) if mfe is not None else 0.0
+        if mfe_r < 0.5:
+            entry_failures += 1
+        elif mfe_r >= 1.0:
+            premature_stops += 1
+        else:
+            ambiguous_stops += 1
+
+    if stopped < 3:
+        diagnosis = "insufficient_samples"
+    elif entry_failures > premature_stops * 1.5:
+        diagnosis = "entry_timing_issue"
+    elif premature_stops > entry_failures * 1.5:
+        diagnosis = "stop_width_or_exit_issue"
+    else:
+        diagnosis = "balanced"
+
+    return {
+        "total_completed": len(rows),
+        "stopped_trades": stopped,
+        "entry_failures": entry_failures,
+        "premature_stops": premature_stops,
+        "ambiguous_stops": ambiguous_stops,
+        "diagnosis": diagnosis,
+    }
+
+
 def run_calibration(
     conn: sqlite3.Connection,
     *,
@@ -199,6 +460,10 @@ def run_calibration(
         "apply": apply,
         "sources": [c.as_dict() for c in calibrations],
         "applied_source_rules": applied_rules,
+        "ledger_calibration": ledger_calibration_table(
+            conn, market=market, horizon_days=20, min_samples=10
+        ),
+        "mae_mfe_diagnosis": diagnose_mae_mfe(conn, market=market, horizon_days=20),
     }
 
 
