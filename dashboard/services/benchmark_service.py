@@ -244,10 +244,15 @@ def build_benchmark_analytics(
 
     fetch_fn = fetcher or _fetch_yfinance_closes
     bench_symbol = meta["symbol"]
+    bench_label = meta["label"]
     bench_bars = fetch_fn(bench_symbol, start_dt)
-    if not bench_bars and meta.get("fallback_symbol"):
-        bench_symbol = meta["fallback_symbol"]
-        bench_bars = fetch_fn(bench_symbol, start_dt)
+    if len(bench_bars) < 5 and meta.get("fallback_symbol"):
+        fb_bars = fetch_fn(meta["fallback_symbol"], start_dt)
+        if len(fb_bars) > len(bench_bars):
+            bench_symbol = meta["fallback_symbol"]
+            bench_bars = fb_bars
+            if bench_symbol == "TDEX.BK":
+                bench_label = "SET50 ETF (TDEX.BK)"
 
     if bench_bars:
         base_close = bench_bars[0]["close"]
@@ -277,7 +282,7 @@ def build_benchmark_analytics(
         "currency": meta["currency"],
         "initial_capital": initial_cap,
         "benchmark_symbol": bench_symbol,
-        "benchmark_label": meta["label"],
+        "benchmark_label": bench_label,
         "start_date": timeline_dates[0] if timeline_dates else start_dt,
         "end_date": timeline_dates[-1] if timeline_dates else start_dt,
         "summary": {

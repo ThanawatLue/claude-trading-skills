@@ -183,11 +183,20 @@ def test_benchmark_works_with_production_paper_trade_schema(tmp_path: Path):
     res = build_benchmark_analytics(
         db_path,
         market="TH",
-        fetcher=lambda sym, start: [
-            {"time": "2026-12-01", "close": 1400.0},
-            {"time": "2026-12-05", "close": 1400.0},
-        ],
+        fetcher=lambda sym, start: (
+            [{"time": "2026-12-05", "close": 1400.0}]
+            if sym == "^SET.BK"
+            else [
+                {"time": "2026-12-01", "close": 10.0},
+                {"time": "2026-12-02", "close": 10.0},
+                {"time": "2026-12-03", "close": 10.0},
+                {"time": "2026-12-04", "close": 10.0},
+                {"time": "2026-12-05", "close": 10.0},
+            ]
+        ),
     )
+    assert res["benchmark_symbol"] == "TDEX.BK"
+    assert res["benchmark_label"] == "SET50 ETF (TDEX.BK)"
     assert res["summary"]["closed_trades"] == 1
     assert res["summary"]["portfolio_return_pct"] == 1.0
     assert res["summary"]["alpha_pct"] == 1.0
