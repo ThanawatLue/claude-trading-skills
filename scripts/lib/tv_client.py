@@ -400,7 +400,7 @@ def _is_dr_or_warrant(symbol: str) -> bool:
 
 def filter_common_stocks(stocks: list[dict]) -> list[dict]:
     """Remove DR certificates, warrants, and rights from a list."""
-    return [s for s in stocks if not _is_dr_or_warrant(s["symbol"])]
+    return [s for s in stocks if not _is_dr_or_warrant(str(s.get("symbol") or ""))]
 
 
 def get_set_memberships() -> dict[str, set[str]]:
@@ -547,12 +547,12 @@ def get_tv_breadth(market: str = "TH", min_price: float = 1.0, limit: int = 1000
     else:
         stocks = [s for s in get_us_stocks(limit=limit) if is_us_major_exchange(s)]
 
-    stocks = [
-        s
-        for s in stocks
-        if (s.get("price") or 0) >= min_price
-        and ((s.get("avgVolume") or 0) > 0 or (s.get("volume") or 0) > 0)
-    ]
+    def _has_activity(stock: dict) -> bool:
+        if "avgVolume" not in stock and "volume" not in stock:
+            return True
+        return (stock.get("avgVolume") or 0) > 0 or (stock.get("volume") or 0) > 0
+
+    stocks = [s for s in stocks if (s.get("price") or 0) >= min_price and _has_activity(s)]
     n = len(stocks)
     if n == 0:
         return {"total_stocks": 0}
