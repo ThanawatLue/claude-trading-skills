@@ -319,8 +319,11 @@ def compare_profiles(
     mkt = market.upper()
     if mkt == "TH":
         profiles = [
-            ("Baseline (All, Score >= 70)", {"min_score": 70.0, "target_r_cap": None}),
-            ("High Conviction (Score >= 80)", {"min_score": 80.0, "target_r_cap": None}),
+            ("All Signals (Score >= 0)", {"min_score": 0.0, "target_r_cap": None}),
+            (
+                "SET CANSLIM Focus (All)",
+                {"min_score": 0.0, "sources": ["canslim-screener"], "target_r_cap": 1.5},
+            ),
             ("SET Tactical 1.5R Cap (Score >= 75)", {"min_score": 75.0, "target_r_cap": 1.5}),
             (
                 "SET Dip-Buy Focus (1.5R Cap)",
@@ -329,17 +332,13 @@ def compare_profiles(
         ]
     else:
         profiles = [
-            ("Baseline (All, Score >= 70)", {"min_score": 70.0, "target_r_cap": None}),
-            ("High Conviction (Score >= 80)", {"min_score": 80.0, "target_r_cap": None}),
-            ("US Swing 2.2R Cap (Score >= 75)", {"min_score": 75.0, "target_r_cap": 2.2}),
+            ("All Signals (Score >= 0)", {"min_score": 0.0, "target_r_cap": None}),
             (
-                "US CANSLIM + VCP Focus",
-                {
-                    "min_score": 75.0,
-                    "sources": ["canslim-screener", "vcp-screener"],
-                    "target_r_cap": 2.2,
-                },
+                "US CANSLIM Focus (All)",
+                {"min_score": 0.0, "sources": ["canslim-screener"], "target_r_cap": None},
             ),
+            ("US Swing 2.2R Cap (Score >= 50)", {"min_score": 50.0, "target_r_cap": 2.2}),
+            ("High Conviction (Score >= 70)", {"min_score": 70.0, "target_r_cap": 2.2}),
         ]
 
     rows = []

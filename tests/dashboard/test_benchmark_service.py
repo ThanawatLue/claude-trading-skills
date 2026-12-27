@@ -146,3 +146,48 @@ def test_analytics_benchmark_and_replay_routes(tmp_path: Path, monkeypatch):
     assert d2["market"] == "TH"
     assert d2["horizon_days"] == 20
     assert isinstance(d2["profiles"], list)
+
+
+def test_benchmark_works_with_production_paper_trade_schema(tmp_path: Path):
+    """Ensure SQL matches real paper_trade schema (entry_at, exit_at, realized_pnl)."""
+    db_path = tmp_path / "prod_schema.db"
+    with sqlite3.connect(str(db_path)) as conn:
+        conn.execute(
+            """CREATE TABLE paper_trade (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                symbol TEXT NOT NULL,
+                market TEXT NOT NULL,
+                status TEXT NOT NULL,
+                entry_price REAL NOT NULL,
+                entry_at TEXT NOT NULL,
+                shares INTEGER NOT NULL,
+                stop_price REAL NOT NULL,
+                target_price REAL NOT NULL,
+                initial_risk REAL NOT NULL,
+                exit_price REAL,
+                exit_at TEXT,
+                realized_pnl REAL,
+                realized_r REAL,
+                portfolio TEXT NOT NULL DEFAULT 'quant'
+            )"""
+        )
+        conn.execute(
+            """INSERT INTO paper_trade
+               (symbol, market, status, entry_price, entry_at, shares, stop_price, target_price, initial_risk,
+                exit_price, exit_at, realized_pnl, realized_r, portfolio)
+               VALUES ('RJH.BK','TH','closed_target',17.9,'2026-12-01T03:00:00',400,17.3,18.7,240.0,
+                       18.7,'2026-12-05T09:00:00',300.0,1.20,'quant')"""
+        )
+        conn.commit()
+
+    res = build_benchmark_analytics(
+        db_path,
+        market="TH",
+        fetcher=lambda sym, start: [
+            {"time": "2026-12-01", "close": 1400.0},
+            {"time": "2026-12-05", "close": 1400.0},
+        ],
+    )
+    assert res["summary"]["closed_trades"] == 1
+    assert res["summary"]["portfolio_return_pct"] == 1.0
+    assert res["summary"]["alpha_pct"] == 1.0

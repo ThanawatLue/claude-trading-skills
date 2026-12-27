@@ -101,18 +101,35 @@ def _load_paper_trades(db_path: Path | str, market: str) -> list[dict[str, Any]]
         if "paper_trade" not in tables:
             return []
         cols = {r[1] for r in conn.execute("PRAGMA table_info(paper_trade)").fetchall()}
-        portfolio_expr = "portfolio" if "portfolio" in cols else "'quant' AS portfolio"
-        opened_expr = "opened_at" if "opened_at" in cols else "created_at AS opened_at"
-        closed_expr = "closed_at" if "closed_at" in cols else "updated_at AS closed_at"
-        pnl_expr = "pnl" if "pnl" in cols else "NULL AS pnl"
-        r_expr = "realized_r" if "realized_r" in cols else "NULL AS realized_r"
-        exit_expr = "exit_price" if "exit_price" in cols else "NULL AS exit_price"
+
+        opened_col = (
+            "entry_at"
+            if "entry_at" in cols
+            else ("opened_at" if "opened_at" in cols else "created_at")
+        )
+        closed_col = (
+            "exit_at"
+            if "exit_at" in cols
+            else ("closed_at" if "closed_at" in cols else "last_updated")
+        )
+        pnl_col = "realized_pnl" if "realized_pnl" in cols else ("pnl" if "pnl" in cols else "NULL")
+        portfolio_sel = "portfolio" if "portfolio" in cols else "'quant'"
+        r_sel = "realized_r" if "realized_r" in cols else "NULL"
+        exit_sel = "exit_price" if "exit_price" in cols else "NULL"
+        closed_sel = closed_col if closed_col in cols else "NULL"
+        opened_sel = opened_col if opened_col in cols else "NULL"
+
         rows = conn.execute(
-            f"""SELECT id, symbol, market, status, shares, entry_price, {exit_expr},
-                       {pnl_expr}, {r_expr}, {opened_expr}, {closed_expr}, {portfolio_expr}
+            f"""SELECT id, symbol, market, status, shares, entry_price,
+                       {exit_sel} AS exit_price,
+                       {pnl_col} AS pnl,
+                       {r_sel} AS realized_r,
+                       {opened_sel} AS opened_at,
+                       {closed_sel} AS closed_at,
+                       {portfolio_sel} AS portfolio
                 FROM paper_trade
                 WHERE UPPER(market) = ?
-                ORDER BY COALESCE({closed_expr}, {opened_expr}) ASC, id ASC""",
+                ORDER BY COALESCE({closed_sel}, {opened_sel}) ASC, id ASC""",
             (market.upper(),),
         ).fetchall()
         return [dict(r) for r in rows]

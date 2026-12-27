@@ -2298,9 +2298,9 @@ def api_analytics_replay():
     if horizon not in (5, 20, 60):
         horizon = 20
     try:
-        min_score = float(request.args.get("min_score", "70"))
+        min_score = float(request.args.get("min_score", "0"))
     except ValueError:
-        min_score = 70.0
+        min_score = 0.0
     target_cap_raw = request.args.get("target_r_cap")
     target_r_cap = None
     if target_cap_raw not in (None, "", "none"):
