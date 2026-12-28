@@ -174,3 +174,86 @@ def test_ingest_bundle_skips_db_insert_on_failed_manifest(
     assert summary["status"] == "failed"
     assert summary["run_at"] is None
     assert saved == []
+
+
+def test_extract_snapshot_symbols_dedupes_and_caps():
+    snapshot = {
+        "vcp": {"candidates": [{"symbol": "aapl"}, {"symbol": "MSFT"}]},
+        "canslim": {"results": [{"symbol": "MSFT"}, {"ticker": "NVDA"}]},
+        "thai_swing": {"dip_buy": [{"symbol": "PTT.BK"}], "momentum": [{"symbol": "OSP.BK"}]},
+    }
+    assert run_market_scan._extract_snapshot_symbols(snapshot, max_symbols=3) == [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+    ]
+    assert run_market_scan._extract_snapshot_symbols(snapshot, max_symbols=10) == [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "PTT.BK",
+        "OSP.BK",
+    ]
+
+
+def test_run_scan_and_ingest_bundle_roundtrip_fundamentals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import sqlite3
+
+    reports_dir = tmp_path / "reports"
+    root_dir = tmp_path / "root"
+    bundle_dir = tmp_path / "bundle"
+    db_path = tmp_path / "state" / "market_cache.db"
+    reports_dir.mkdir()
+    root_dir.mkdir()
+
+    monkeypatch.setattr(dashboard_app, "REPORTS_DIR", str(reports_dir))
+    monkeypatch.setattr(dashboard_app, "ROOT_DIR", str(root_dir))
+    monkeypatch.setattr(dashboard_app, "DB_PATH", str(db_path))
+    monkeypatch.setattr(dashboard_app, "_build_primary_tasks", lambda market: [])
+    monkeypatch.setattr(dashboard_app, "resolve_latest_exposure_breadth", lambda market: None)
+    monkeypatch.setattr(dashboard_app, "latest_file", lambda pattern, market: None)
+    monkeypatch.setattr(dashboard_app, "cleanup_old_files", lambda keep_count=2: None)
+    monkeypatch.setattr(dashboard_app, "clean_unsuccessful_db_runs", lambda: None)
+    monkeypatch.setattr(dashboard_app, "db_save_run", lambda m, d: "2026-12-28T00:00:00Z")
+
+    snap = _make_usable_snapshot("US")
+    snap["vcp"]["candidates"] = [{"symbol": "NVDA"}, {"symbol": "AMD"}]
+    monkeypatch.setattr(dashboard_app, "_collect_snapshot", lambda market: snap)
+    monkeypatch.setattr(
+        run_market_scan,
+        "_fetch_bundle_fundamentals",
+        lambda symbols, market: [
+            {
+                "symbol": sym,
+                "market": market,
+                "source": "sec_edgar",
+                "latest_period_end": "2026-09-30",
+                "eps_latest": 1.5,
+                "eps_yoy_pct": 40.0,
+                "rev_latest": 1000.0,
+                "rev_yoy_pct": 25.0,
+                "net_income_latest": 300.0,
+                "net_income_yoy_pct": 40.0,
+                "eps_accelerating": 1,
+                "quality_score": 10.0,
+            }
+            for sym in symbols
+        ],
+    )
+
+    manifest = run_market_scan.run_scan("US", bundle_dir, max_workers=1)
+    assert manifest["fundamentals_file"] == "fundamentals_US.json"
+    assert manifest["fundamentals_count"] == 2
+    assert (bundle_dir / "fundamentals_US.json").exists()
+
+    summary = run_market_scan.ingest_bundle(bundle_dir, "US", skip_signal_pipeline=True)
+    assert summary["status"] == "success"
+    assert summary["fundamentals_upserted"] == 2
+
+    with sqlite3.connect(str(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT symbol, source, quality_score FROM fundamental_snapshot ORDER BY symbol"
+        ).fetchall()
+    assert rows == [("AMD", "sec_edgar", 10.0), ("NVDA", "sec_edgar", 10.0)]

@@ -180,6 +180,84 @@ def _build_dependent_tasks(
     return tasks, skipped_logs
 
 
+def _extract_snapshot_symbols(snapshot: dict[str, Any], *, max_symbols: int = 25) -> list[str]:
+    """Extract deduplicated candidate symbols from a scan snapshot in priority order."""
+    seen: set[str] = set()
+    out: list[str] = []
+
+    def _add_rows(rows: Any) -> None:
+        if not isinstance(rows, list):
+            return
+        for item in rows:
+            if not isinstance(item, dict):
+                continue
+            raw = item.get("symbol") or item.get("ticker")
+            if not raw:
+                continue
+            sym = str(raw).upper().strip()
+            if sym and sym not in seen:
+                seen.add(sym)
+                out.append(sym)
+                if len(out) >= max_symbols:
+                    return
+
+    vcp = snapshot.get("vcp")
+    if isinstance(vcp, dict):
+        for key in ("candidates", "results", "signals"):
+            _add_rows(vcp.get(key))
+            if len(out) >= max_symbols:
+                return out
+
+    canslim = snapshot.get("canslim")
+    if isinstance(canslim, dict):
+        for key in ("results", "candidates", "signals"):
+            _add_rows(canslim.get(key))
+            if len(out) >= max_symbols:
+                return out
+
+    thai_swing = snapshot.get("thai_swing")
+    if isinstance(thai_swing, dict):
+        for key in ("dip_buy", "momentum"):
+            _add_rows(thai_swing.get(key))
+            if len(out) >= max_symbols:
+                return out
+
+    return out
+
+
+def _fetch_bundle_fundamentals(symbols: list[str], market: str) -> list[dict[str, Any]]:
+    """Fetch free fundamentals off-VM (SEC EDGAR for US, yfinance for TH)."""
+    if not symbols:
+        return []
+    from scripts import free_fundamentals
+
+    mkt = normalize_market(market)
+    cik_map: dict[str, str] = {}
+    if mkt == "US":
+        try:
+            cik_map = free_fundamentals.load_sec_cik_map()
+        except Exception:
+            cik_map = {}
+
+    records: list[dict[str, Any]] = []
+    for sym in symbols:
+        rec = None
+        try:
+            if mkt == "US" and not sym.endswith(".BK"):
+                if cik_map:
+                    rec = free_fundamentals.fetch_sec_edgar_fundamentals(sym, cik_map=cik_map)
+                    time.sleep(0.15)
+                if rec is None:
+                    rec = free_fundamentals.fetch_yfinance_fundamentals(sym, market="US")
+            else:
+                rec = free_fundamentals.fetch_yfinance_fundamentals(sym, market="TH")
+        except Exception:
+            rec = None
+        if rec is not None:
+            records.append(rec)
+    return records
+
+
 def run_scan(
     market: str,
     out_dir: Path,
@@ -273,6 +351,26 @@ def run_scan(
         json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
+    fundamentals_file: str | None = None
+    fundamentals_count = 0
+    candidate_symbols = _extract_snapshot_symbols(snapshot, max_symbols=25)
+    if candidate_symbols:
+        try:
+            fund_records = _fetch_bundle_fundamentals(candidate_symbols, market)
+            if fund_records:
+                fundamentals_file = f"fundamentals_{market}.json"
+                fundamentals_count = len(fund_records)
+                (out_dir / fundamentals_file).write_text(
+                    json.dumps(fund_records, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+        except Exception as exc:  # pragma: no cover - never fail market scan bundle
+            print(
+                f"[scan:{market}] Warning: off-VM fundamentals bundle skipped ({exc})",
+                file=sys.stderr,
+                flush=True,
+            )
+
     fresh_reports, fresh_root = _collect_fresh_files(started_at)
     copied_reports: list[str] = []
     for path in fresh_reports:
@@ -291,6 +389,8 @@ def run_scan(
         "elapsed_seconds": elapsed_total,
         "ok": ok,
         "snapshot_file": snapshot_filename,
+        "fundamentals_file": fundamentals_file,
+        "fundamentals_count": fundamentals_count,
         "report_files": copied_reports,
         "root_files": copied_root,
         "tasks_total": len(task_log),
@@ -369,6 +469,25 @@ def ingest_bundle(
             flush=True,
         )
 
+    fundamentals_upserted = 0
+    fund_name = manifest.get("fundamentals_file") or f"fundamentals_{market}.json"
+    fund_path = bundle_dir / fund_name
+    if is_success and fund_path.exists():
+        try:
+            from scripts import free_fundamentals
+
+            fund_records = json.loads(fund_path.read_text(encoding="utf-8"))
+            if isinstance(fund_records, list) and fund_records:
+                fundamentals_upserted = free_fundamentals.upsert_fundamentals(
+                    fund_records, db_path=dashboard_app.DB_PATH
+                )
+        except Exception as exc:  # pragma: no cover - keep scan ingest resilient
+            print(
+                f"[ingest:{market}] Warning: fundamentals upsert failed ({exc})",
+                file=sys.stderr,
+                flush=True,
+            )
+
     signal_pipeline: dict[str, Any] | None = None
     if not skip_signal_pipeline and is_success:
         signal_pipeline = dashboard_app.run_signal_pipeline_followup(market)
@@ -382,6 +501,7 @@ def ingest_bundle(
         "run_at": run_at,
         "scanned_at": manifest.get("scanned_at"),
         "files_copied": len(files_copied),
+        "fundamentals_upserted": fundamentals_upserted,
         "signal_pipeline": signal_pipeline,
     }
     print(json.dumps(summary, ensure_ascii=False), flush=True)
