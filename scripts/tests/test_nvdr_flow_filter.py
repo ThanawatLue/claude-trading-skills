@@ -186,3 +186,80 @@ def test_no_data_fallback(temp_db: Path):
     assert result.is_bull_trap is False
     assert result.score_modifier == 0.0
     assert "No NVDR data" in result.details
+
+
+def test_import_nvdr_csv_with_preamble_and_mb_scaling(tmp_path: Path, temp_db: Path):
+    from scripts.nvdr_flow_filter import import_nvdr_file
+
+    csv_file = tmp_path / "nvdr_2026-12-25.csv"
+    csv_file.write_text(
+        "\n".join(
+            [
+                "NVDR Trading by Stock",
+                "As of 2026-12-25",
+                "Symbol,Buy Value (MB),Sell Value (MB),Net Value (MB),% NVDR",
+                "PTT-R,120.5,40.0,80.5,28.4%",
+                "KBANK.BK,30.0,55.0,-25.0,19.2",
+                "TOTAL,150.5,95.0,55.5,24.0",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    summary = import_nvdr_file(csv_file, trade_date="2026-12-25", db_path=temp_db)
+    assert summary["parsed"] == 2
+    assert summary["inserted"] == 2
+    assert summary["skipped"] == 1
+
+    ptt = get_nvdr_flow("PTT", days=5, db_path=temp_db)
+    assert len(ptt) == 1
+    assert ptt[0]["net_val"] == pytest.approx(80_500_000.0)
+    assert ptt[0]["nvdr_ratio"] == pytest.approx(28.4)
+
+    kbank = get_nvdr_flow("KBANK", days=5, db_path=temp_db)
+    assert len(kbank) == 1
+    assert kbank[0]["net_val"] == pytest.approx(-25_000_000.0)
+
+
+def test_import_nvdr_thai_headers_and_json(tmp_path: Path, temp_db: Path):
+    import json
+
+    from scripts.nvdr_flow_filter import import_nvdr_file
+
+    th_csv = tmp_path / "nvdr_th.csv"
+    th_csv.write_text(
+        "\n".join(
+            [
+                "หลักทรัพย์,มูลค่าซื้อ (ล้านบาท),มูลค่าขาย (ล้านบาท),มูลค่าสุทธิ (ล้านบาท),สัดส่วน (%)",
+                "ADVANC,50.0,10.0,40.0,22.0",
+                "รวม,50.0,10.0,40.0,22.0",
+            ]
+        ),
+        encoding="utf-8-sig",
+    )
+    res_csv = import_nvdr_file(th_csv, trade_date="2026-12-24", db_path=temp_db)
+    assert res_csv["parsed"] == 1
+    assert res_csv["inserted"] == 1
+    adv = get_nvdr_flow("ADVANC", days=5, db_path=temp_db)
+    assert adv[0]["net_val"] == pytest.approx(40_000_000.0)
+
+    js_file = tmp_path / "nvdr.json"
+    js_file.write_text(
+        json.dumps(
+            [
+                {
+                    "symbol": "AOT",
+                    "date": "2026-12-25",
+                    "buy_val": 10_000_000,
+                    "sell_val": 2_000_000,
+                    "net_val": 8_000_000,
+                    "nvdr_ratio": 15.5,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    res_js = import_nvdr_file(js_file, db_path=temp_db)
+    assert res_js["inserted"] == 1
+    aot = get_nvdr_flow("AOT", days=5, db_path=temp_db)
+    assert aot[0]["net_val"] == 8_000_000.0

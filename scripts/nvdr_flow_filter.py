@@ -244,6 +244,217 @@ def analyze_nvdr_divergence(
     )
 
 
+def _parse_nvdr_number(value: Any) -> float:
+    if value is None:
+        return 0.0
+    text = str(value).strip().replace(",", "").replace("%", "").replace("฿", "")
+    if text in ("", "-", "N/A", "nan", "None"):
+        return 0.0
+    try:
+        return float(text)
+    except ValueError:
+        return 0.0
+
+
+def _clean_nvdr_symbol(value: Any) -> str:
+    sym = str(value or "").strip().upper()
+    if sym.endswith(".BK"):
+        sym = sym[:-3]
+    if sym.endswith("-R"):
+        sym = sym[:-2]
+    return sym
+
+
+def _detect_nvdr_col(headers: list[str], aliases: tuple[str, ...]) -> int | None:
+    for idx, h in enumerate(headers):
+        norm = h.strip().lower()
+        if any(alias in norm for alias in aliases):
+            return idx
+    return None
+
+
+def _is_million_baht_header(header: str) -> bool:
+    norm = header.lower()
+    return any(tok in norm for tok in ("(mb)", "m.baht", "(ล้านบาท)", "million", "mb."))
+
+
+def import_nvdr_file(
+    file_path: Path | str,
+    *,
+    trade_date: str | None = None,
+    db_path: Path | None = None,
+) -> dict[str, Any]:
+    """Import official SET NVDR trading-by-stock export (.csv, .json, .xls, .xlsx)."""
+    import csv
+    import json
+    import re
+
+    path = Path(file_path)
+    if not path.exists():
+        raise FileNotFoundError(f"NVDR file not found: {path}")
+
+    resolved_date = trade_date
+    if not resolved_date:
+        m = re.search(r"(\d{4}-\d{2}-\d{2})", path.name)
+        resolved_date = m.group(1) if m else datetime.now(timezone.utc).date().isoformat()
+
+    suffix = path.suffix.lower()
+    records: list[dict[str, Any]] = []
+    skipped = 0
+
+    if suffix == ".json":
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+        rows = (
+            raw
+            if isinstance(raw, list)
+            else raw.get("data", raw.get("records", []))
+            if isinstance(raw, dict)
+            else []
+        )
+        for item in rows:
+            if not isinstance(item, dict):
+                skipped += 1
+                continue
+            sym = _clean_nvdr_symbol(item.get("symbol") or item.get("security"))
+            if not sym or sym in ("TOTAL", "GRAND TOTAL", "รวม"):
+                skipped += 1
+                continue
+            records.append(
+                {
+                    "symbol": sym,
+                    "date": str(item.get("date") or resolved_date)[:10],
+                    "buy_vol": int(_parse_nvdr_number(item.get("buy_vol"))),
+                    "sell_vol": int(_parse_nvdr_number(item.get("sell_vol"))),
+                    "net_vol": int(
+                        _parse_nvdr_number(item.get("net_vol"))
+                        if item.get("net_vol") is not None
+                        else (
+                            _parse_nvdr_number(item.get("buy_vol"))
+                            - _parse_nvdr_number(item.get("sell_vol"))
+                        )
+                    ),
+                    "buy_val": _parse_nvdr_number(item.get("buy_val")),
+                    "sell_val": _parse_nvdr_number(item.get("sell_val")),
+                    "net_val": (
+                        _parse_nvdr_number(item.get("net_val"))
+                        if item.get("net_val") is not None
+                        else (
+                            _parse_nvdr_number(item.get("buy_val"))
+                            - _parse_nvdr_number(item.get("sell_val"))
+                        )
+                    ),
+                    "nvdr_ratio": _parse_nvdr_number(item.get("nvdr_ratio")),
+                }
+            )
+    else:
+        grid: list[list[str]] = []
+        if suffix == ".csv":
+            with path.open("r", encoding="utf-8-sig", newline="") as fh:
+                grid = [[str(c or "").strip() for c in row] for row in csv.reader(fh)]
+        elif suffix in (".xls", ".xlsx"):
+            import pandas as pd
+
+            df = pd.read_excel(path, header=None)
+            grid = [["" if pd.isna(v) else str(v).strip() for v in row] for row in df.values]
+        else:
+            raise ValueError(f"Unsupported NVDR file format: {suffix}")
+
+        sym_aliases = ("symbol", "security", "หลักทรัพย์", "ชื่อย่อ")
+        header_idx = None
+        for idx, row in enumerate(grid):
+            low = [c.lower() for c in row]
+            if any(any(a in cell for a in sym_aliases) for cell in low):
+                header_idx = idx
+                break
+        if header_idx is None:
+            return {
+                "file": str(path),
+                "trade_date": resolved_date,
+                "parsed": 0,
+                "inserted": 0,
+                "skipped": len(grid),
+            }
+
+        headers = grid[header_idx]
+        sym_col = _detect_nvdr_col(headers, sym_aliases)
+        buy_val_col = _detect_nvdr_col(headers, ("buy value", "มูลค่าซื้อ", "buy"))
+        sell_val_col = _detect_nvdr_col(headers, ("sell value", "มูลค่าขาย", "sell"))
+        net_val_col = _detect_nvdr_col(headers, ("net value", "มูลค่าสุทธิ", "net"))
+        buy_vol_col = _detect_nvdr_col(headers, ("buy vol", "buy volume", "ปริมาณซื้อ"))
+        sell_vol_col = _detect_nvdr_col(headers, ("sell vol", "sell volume", "ปริมาณขาย"))
+        ratio_col = _detect_nvdr_col(headers, ("nvdr", "%", "ratio", "สัดส่วน"))
+
+        scale = (
+            1_000_000.0
+            if any(
+                c is not None and _is_million_baht_header(headers[c])
+                for c in (buy_val_col, sell_val_col, net_val_col)
+            )
+            else 1.0
+        )
+
+        for row in grid[header_idx + 1 :]:
+            if sym_col is None or sym_col >= len(row):
+                skipped += 1
+                continue
+            sym = _clean_nvdr_symbol(row[sym_col])
+            if not sym or sym in ("TOTAL", "GRAND TOTAL", "รวม", "SUBTOTAL"):
+                skipped += 1
+                continue
+            buy_val = (
+                _parse_nvdr_number(row[buy_val_col]) * scale
+                if buy_val_col is not None and buy_val_col < len(row)
+                else 0.0
+            )
+            sell_val = (
+                _parse_nvdr_number(row[sell_val_col]) * scale
+                if sell_val_col is not None and sell_val_col < len(row)
+                else 0.0
+            )
+            net_val = (
+                _parse_nvdr_number(row[net_val_col]) * scale
+                if net_val_col is not None and net_val_col < len(row)
+                else (buy_val - sell_val)
+            )
+            buy_vol = (
+                int(_parse_nvdr_number(row[buy_vol_col]))
+                if buy_vol_col is not None and buy_vol_col < len(row)
+                else 0
+            )
+            sell_vol = (
+                int(_parse_nvdr_number(row[sell_vol_col]))
+                if sell_vol_col is not None and sell_vol_col < len(row)
+                else 0
+            )
+            ratio = (
+                _parse_nvdr_number(row[ratio_col])
+                if ratio_col is not None and ratio_col < len(row)
+                else 0.0
+            )
+            records.append(
+                {
+                    "symbol": sym,
+                    "date": resolved_date,
+                    "buy_vol": buy_vol,
+                    "sell_vol": sell_vol,
+                    "net_vol": buy_vol - sell_vol,
+                    "buy_val": buy_val,
+                    "sell_val": sell_val,
+                    "net_val": net_val,
+                    "nvdr_ratio": ratio,
+                }
+            )
+
+    inserted = upsert_nvdr_flow(records, db_path=db_path)
+    return {
+        "file": str(path),
+        "trade_date": resolved_date,
+        "parsed": len(records),
+        "inserted": inserted,
+        "skipped": skipped,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="NVDR Program Trading & Net Flow Filter")
     subparsers = parser.add_subparsers(dest="command")
@@ -253,6 +464,11 @@ def main() -> int:
     check_p.add_argument("--price", type=float, default=100.0, help="Current stock price")
     check_p.add_argument("--change", type=float, default=1.5, help="Current day pct price change")
 
+    imp_p = subparsers.add_parser("import", help="Import SET NVDR export (.csv/.json/.xls/.xlsx)")
+    imp_p.add_argument("file", help="Path to SET NVDR export file")
+    imp_p.add_argument("--date", default=None, help="Trade date YYYY-MM-DD")
+    imp_p.add_argument("--db-path", type=Path, default=None)
+
     subparsers.add_parser("init", help="Initialize SQLite nvdr_flow table")
 
     args = parser.parse_args()
@@ -260,6 +476,13 @@ def main() -> int:
     if args.command == "init":
         init_nvdr_table()
         print(f"Initialized NVDR table in {DB_PATH}")
+        return 0
+
+    if args.command == "import":
+        import json
+
+        res = import_nvdr_file(args.file, trade_date=args.date, db_path=args.db_path)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "check":

@@ -363,6 +363,30 @@ def check_local_earnings_gate(
     return GateResult(passed=True, reason="No imminent local earnings", score_modifier=0.0)
 
 
+def check_local_fundamentals(
+    conn: sqlite3.Connection | None,
+    symbol: str,
+) -> GateResult:
+    """Advisory quality modifier from cached free fundamental_snapshot (never blocks)."""
+    if conn is None:
+        return GateResult(passed=True, reason="No local DB for fundamentals", score_modifier=0.0)
+    from scripts import free_fundamentals
+
+    snap = free_fundamentals.get_cached_fundamentals(conn, symbol)
+    if not snap:
+        return GateResult(passed=True, reason="No cached fundamentals", score_modifier=0.0)
+    parts: list[str] = []
+    if snap.get("eps_yoy_pct") is not None:
+        parts.append(f"EPS YoY {float(snap['eps_yoy_pct']):+.1f}%")
+    elif snap.get("net_income_yoy_pct") is not None:
+        parts.append(f"NI YoY {float(snap['net_income_yoy_pct']):+.1f}%")
+    if snap.get("rev_yoy_pct") is not None:
+        parts.append(f"Rev YoY {float(snap['rev_yoy_pct']):+.1f}%")
+    reason = ", ".join(parts) if parts else f"source={snap.get('source')}"
+    mod = max(-10.0, min(10.0, float(snap.get("quality_score") or 0.0)))
+    return GateResult(passed=True, reason=reason, score_modifier=mod)
+
+
 def evaluate_stock_intelligence(
     symbol: str,
     price: float,
@@ -465,7 +489,23 @@ def evaluate_stock_intelligence(
         rs_rating = 70.0
         rs_bonus = 5.0
 
-    composite_modifier = news_res.score_modifier + rs_bonus
+    # 7. Cached Free Fundamentals Advisory Modifier (SEC EDGAR US / yfinance TH)
+    fund_gate = check_local_fundamentals(conn, symbol)
+    composite_modifier = news_res.score_modifier + rs_bonus + fund_gate.score_modifier
+
+    details: dict[str, Any] = {
+        "rs_rating": rs_rating,
+        "news_clean": True,
+        "recent_headlines": news_res.headlines[:3],
+    }
+    if fund_gate.score_modifier != 0.0 or fund_gate.reason not in (
+        "No local DB for fundamentals",
+        "No cached fundamentals",
+    ):
+        details["fundamentals"] = {
+            "summary": fund_gate.reason,
+            "modifier": fund_gate.score_modifier,
+        }
 
     return IntelligenceResult(
         symbol=symbol,
@@ -475,11 +515,7 @@ def evaluate_stock_intelligence(
         composite_modifier=composite_modifier,
         rs_rating=rs_rating,
         news_flags=[],
-        details={
-            "rs_rating": rs_rating,
-            "news_clean": True,
-            "recent_headlines": news_res.headlines[:3],
-        },
+        details=details,
     )
 
 

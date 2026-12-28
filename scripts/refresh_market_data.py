@@ -310,12 +310,23 @@ def run_cli(argv: list[str] | None = None) -> int:
     p_earn.add_argument("--market", choices=["TH", "US"])
     p_earn.add_argument("--max-symbols", type=int, default=40)
 
+    p_fund = sub.add_parser("fundamentals")
+    p_fund.add_argument("--db-path", type=Path, default=DEFAULT_DB_PATH)
+    p_fund.add_argument("--market", choices=["TH", "US"])
+    p_fund.add_argument("--max-symbols", type=int, default=30)
+
+    p_imp = sub.add_parser("import-nvdr")
+    p_imp.add_argument("file", type=Path)
+    p_imp.add_argument("--db-path", type=Path, default=DEFAULT_DB_PATH)
+    p_imp.add_argument("--date", default=None)
+
     p_all = sub.add_parser("all")
     p_all.add_argument("--db-path", type=Path, default=DEFAULT_DB_PATH)
     p_all.add_argument("--market", choices=["TH", "US"])
     p_all.add_argument("--start", default="2025-04-01")
     p_all.add_argument("--chunk-size", type=int, default=25)
     p_all.add_argument("--max-earnings", type=int, default=30)
+    p_all.add_argument("--max-fundamentals", type=int, default=25)
 
     args = parser.parse_args(argv)
     db_path = Path(args.db_path)
@@ -323,6 +334,11 @@ def run_cli(argv: list[str] | None = None) -> int:
     if args.cmd == "init-nvdr":
         ensure_nvdr_table(db_path)
         print(json.dumps({"db_path": str(db_path), "nvdr_table": "ready"}, indent=2))
+        return 0
+
+    if args.cmd == "import-nvdr":
+        res = nvdr_flow_filter.import_nvdr_file(args.file, trade_date=args.date, db_path=db_path)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
 
     with signal_ledger.connect(db_path) as conn:
@@ -335,7 +351,15 @@ def run_cli(argv: list[str] | None = None) -> int:
         )
     elif args.cmd == "earnings":
         result = refresh_earnings_cache(db_path, symbols, max_symbols=args.max_symbols)
+    elif args.cmd == "fundamentals":
+        from scripts import free_fundamentals
+
+        result = free_fundamentals.refresh_fundamentals(
+            db_path, symbols, market=args.market, max_symbols=args.max_symbols
+        )
     else:
+        from scripts import free_fundamentals
+
         ensure_nvdr_table(db_path)
         bars_res = refresh_price_bars(
             db_path, symbols, start_date=args.start, chunk_size=args.chunk_size
@@ -344,12 +368,16 @@ def run_cli(argv: list[str] | None = None) -> int:
             risk_res = signal_ledger.backfill_missing_risk_levels(conn, market=args.market)
             out_res = signal_ledger.update_outcomes(conn, market=args.market)
         earn_res = refresh_earnings_cache(db_path, symbols, max_symbols=args.max_earnings)
+        fund_res = free_fundamentals.refresh_fundamentals(
+            db_path, symbols, market=args.market, max_symbols=args.max_fundamentals
+        )
         result = {
             "nvdr_table": "ready",
             "bars": bars_res,
             "backfill_risk": risk_res,
             "update_outcomes": out_res,
             "earnings": earn_res,
+            "fundamentals": fund_res,
         }
 
     print(json.dumps(result, ensure_ascii=False, indent=2))

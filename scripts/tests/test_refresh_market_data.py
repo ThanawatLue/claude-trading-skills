@@ -117,3 +117,16 @@ def test_ensure_nvdr_table_creates_schema(tmp_path: Path) -> None:
             for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         }
     assert "nvdr_flow" in tables
+
+
+def test_cli_import_nvdr_subcommand(tmp_path: Path, capsys) -> None:
+    db_path = tmp_path / "market_cache.db"
+    csv_file = tmp_path / "nvdr_2026-12-25.csv"
+    csv_file.write_text(
+        "Symbol,Buy Value (MB),Sell Value (MB),Net Value (MB),NVDR %\nPTT,25.0,5.0,20.0,18.0\n",
+        encoding="utf-8",
+    )
+    rc = rmd.run_cli(["import-nvdr", str(csv_file), "--db-path", str(db_path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert '"inserted": 1' in out

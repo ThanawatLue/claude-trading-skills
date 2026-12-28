@@ -230,3 +230,68 @@ def test_evaluate_stock_intelligence_offline_mode_no_network():
         assert ok.rs_rating >= 75.0
         assert ok.composite_modifier >= 15.0
     conn.close()
+
+
+def test_evaluate_stock_intelligence_applies_cached_fundamentals_modifier(tmp_path):
+    import sqlite3
+    from datetime import date
+
+    from scripts import free_fundamentals as ff
+
+    db_path = tmp_path / "market_cache.db"
+    ff.upsert_fundamentals(
+        [
+            {
+                "symbol": "STRONG",
+                "market": "US",
+                "source": "sec_edgar",
+                "latest_period_end": "2026-09-30",
+                "eps_latest": 2.0,
+                "eps_yoy_pct": 35.0,
+                "rev_yoy_pct": 20.0,
+                "eps_accelerating": 1,
+                "quality_score": 10.0,
+            },
+            {
+                "symbol": "WEAK",
+                "market": "US",
+                "source": "sec_edgar",
+                "latest_period_end": "2026-09-30",
+                "eps_latest": 0.5,
+                "eps_yoy_pct": -30.0,
+                "rev_yoy_pct": -15.0,
+                "eps_accelerating": 0,
+                "quality_score": -8.0,
+            },
+        ],
+        db_path=db_path,
+    )
+    with sqlite3.connect(str(db_path)) as conn:
+        strong = evaluate_stock_intelligence(
+            symbol="STRONG",
+            price=100.0,
+            market="US",
+            allow_network=False,
+            conn=conn,
+            as_of=date(2026, 12, 28),
+        )
+        weak = evaluate_stock_intelligence(
+            symbol="WEAK",
+            price=100.0,
+            market="US",
+            allow_network=False,
+            conn=conn,
+            as_of=date(2026, 12, 28),
+        )
+        unknown = evaluate_stock_intelligence(
+            symbol="UNKNOWN",
+            price=100.0,
+            market="US",
+            allow_network=False,
+            conn=conn,
+            as_of=date(2026, 12, 28),
+        )
+    assert strong.passed is True and weak.passed is True and unknown.passed is True
+    assert strong.composite_modifier == unknown.composite_modifier + 10.0
+    assert weak.composite_modifier == unknown.composite_modifier - 8.0
+    assert "fundamentals" in strong.details
