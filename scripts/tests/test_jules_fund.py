@@ -36,12 +36,14 @@ class TestJulesFund(unittest.TestCase):
         self.patch_processed = patch.object(
             jf, "PROCESSED_ORDERS_DIR", self.test_orders / "processed"
         )
+        self.patch_evolve = patch("scripts.jules_evolver.evolve_memory", return_value={})
 
         self.patch_db.start()
         self.patch_pt_db.start()
         self.patch_jf_pt_db.start()
         self.patch_orders.start()
         self.patch_processed.start()
+        self.patch_evolve.start()
 
         # Init DB schema
         with paper_trade._db() as conn:
@@ -53,6 +55,7 @@ class TestJulesFund(unittest.TestCase):
             )
 
     def tearDown(self):
+        self.patch_evolve.stop()
         self.patch_db.stop()
         self.patch_pt_db.stop()
         self.patch_jf_pt_db.stop()

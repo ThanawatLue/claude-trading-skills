@@ -35,19 +35,31 @@ class TestJulesScout(unittest.TestCase):
         self.assertEqual(res2["est_cost"], 6300.0)
 
     def test_generate_today_mission(self):
-        mission = js.generate_today_mission(market="TH")
-        self.assertIn("candidates", mission)
-        self.assertIn("dna_generation", mission)
-        self.assertIn("available_slots", mission)
+        import tempfile
+        from unittest.mock import patch
 
-        # Check mission files created
-        self.assertTrue(js.MISSION_MD.exists())
-        self.assertTrue(js.MISSION_JSON.exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            mission_md = tmp_dir / "today_mission.md"
+            mission_json = tmp_dir / "today_mission.json"
+            with patch.object(
+                js,
+                "get_mission_paths",
+                return_value=(tmp_dir, tmp_dir / "orders", mission_md, mission_json),
+            ):
+                mission = js.generate_today_mission(market="TH")
+            self.assertIn("candidates", mission)
+            self.assertIn("dna_generation", mission)
+            self.assertIn("available_slots", mission)
 
-        content = js.MISSION_MD.read_text(encoding="utf-8")
-        self.assertIn("Jules AI Fund (TH): Daily Mission", content)
-        self.assertIn("Trader DNA Memory", content)
-        self.assertIn("Order Templates", content)
+            # Check mission files created in isolated temp dir
+            self.assertTrue(mission_md.exists())
+            self.assertTrue(mission_json.exists())
+
+            content = mission_md.read_text(encoding="utf-8")
+            self.assertIn("Jules AI Fund (TH): Daily Mission", content)
+            self.assertIn("Trader DNA Memory", content)
+            self.assertIn("Order Templates", content)
 
     def test_get_latest_intraday_candidates(self):
         import json
