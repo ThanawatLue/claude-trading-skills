@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. OSP.BK** | ฿19.90 | **300** หุ้น | ฿5,970.00 | ฿19.30 (-3.0%) | ฿21.10 (Swing Target) | RSI: 46.3 | Vol: 1.0x | Swing Score: 85.7 |
-| **2. TRUE.BK** | ฿13.00 | **500** หุ้น | ฿6,500.00 | ฿12.30 (-5.4%) | ฿14.40 (2.0R) | High Volume: 98,525,000 shares @ ฿13.00 |
-| **3. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
-| **4. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
-| **5. PTT.BK** | ฿38.20 | **100** หุ้น | ฿3,820.00 | ฿36.25 (-5.1%) | ฿42.00 (2.0R) | High Volume: 54,885,300 shares @ ฿38.20 |
-| **6. IVL.BK** | ฿23.25 | **300** หุ้น | ฿6,975.00 | ฿22.00 (-5.4%) | ฿25.75 (2.0R) | High Volume: 46,501,500 shares @ ฿23.25 |
+| **1. OSP.BK** | ฿19.85 | **300** หุ้น | ฿5,955.00 | ฿19.20 (-3.3%) | ฿21.00 (Swing Target) | RSI: 45.5 | Vol: 0.9x | Swing Score: 84.8 |
+| **2. VAYU1.BK** | ฿11.40 | **600** หุ้น | ฿6,840.00 | ฿10.90 (-4.4%) | ฿12.20 (Swing Target) | RSI: 63.7 | Vol: 2.2x | Swing Score: 69.1 |
+| **3. TRUE.BK** | ฿13.00 | **500** หุ้น | ฿6,500.00 | ฿12.30 (-5.4%) | ฿14.40 (2.0R) | High Volume: 98,525,000 shares @ ฿13.00 |
+| **4. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
+| **5. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
+| **6. PTT.BK** | ฿38.20 | **100** หุ้น | ฿3,820.00 | ฿36.25 (-5.1%) | ฿42.00 (2.0R) | High Volume: 54,885,300 shares @ ฿38.20 |
 
 ---
 
@@ -54,14 +54,27 @@ action: buy
 symbol: "OSP.BK"
 market: "TH"
 shares: 300
-entry_price: 19.90
-stop_price: 19.30
-target_price: 21.10
+entry_price: 19.85
+stop_price: 19.20
+target_price: 21.00
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 2: TRUE.BK
+# Order Template 2: VAYU1.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_VAYU1.yaml
+action: buy
+symbol: "VAYU1.BK"
+market: "TH"
+shares: 600
+entry_price: 11.40
+stop_price: 10.90
+target_price: 12.20
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 3: TRUE.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_TRUE.yaml
 action: buy
 symbol: "TRUE.BK"
@@ -74,7 +87,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 3: IRPC.BK
+# Order Template 4: IRPC.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IRPC.yaml
 action: buy
 symbol: "IRPC.BK"
@@ -87,7 +100,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 4: GUNKUL.BK
+# Order Template 5: GUNKUL.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GUNKUL.yaml
 action: buy
 symbol: "GUNKUL.BK"
@@ -100,7 +113,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 5: PTT.BK
+# Order Template 6: PTT.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_PTT.yaml
 action: buy
 symbol: "PTT.BK"
@@ -109,18 +122,5 @@ shares: 100
 entry_price: 38.20
 stop_price: 36.25
 target_price: 42.00
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 6: IVL.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IVL.yaml
-action: buy
-symbol: "IVL.BK"
-market: "TH"
-shares: 300
-entry_price: 23.25
-stop_price: 22.00
-target_price: 25.75
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
