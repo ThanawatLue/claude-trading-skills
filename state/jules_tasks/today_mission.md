@@ -1,9 +1,9 @@
 # 🎯 Jules AI Fund (TH): Daily Mission & Research Briefing
-**วันที่:** 2026-12-25 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
+**วันที่:** 2026-12-28 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
 
 ---
 
-## 🧬 Trader DNA Memory (Gen 4)
+## 🧬 Trader DNA Memory (Gen 3)
 Jules ต้องใช้กฎที่เรียนรู้มาในอดีตมาช่วยตัดสินใจเลือกลงทุน:
 - 📜 Always verify positive Q2/Q3 net profit growth before entering.
 - 📜 Avoid stocks trading within 5 days of XD dividend record date.
@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. OSP.BK** | ฿19.90 | **300** หุ้น | ฿5,970.00 | ฿19.30 (-3.0%) | ฿21.10 (Swing Target) | RSI: 46.3 | Vol: 1.0x | Swing Score: 79.7 |
-| **2. MPJ.BK** | ฿4.88 | **1,400** หุ้น | ฿6,832.00 | ฿4.72 (-3.3%) | ฿5.15 (Swing Target) | RSI: 67.0 | Vol: 9.3x | Swing Score: 76.7 |
-| **3. TRUE.BK** | ฿13.00 | **500** หุ้น | ฿6,500.00 | ฿12.30 (-5.4%) | ฿14.40 (2.0R) | High Volume: 98,525,000 shares @ ฿13.00 |
-| **4. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
-| **5. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
-| **6. PTT.BK** | ฿38.20 | **100** หุ้น | ฿3,820.00 | ฿36.25 (-5.1%) | ฿42.00 (2.0R) | High Volume: 54,885,300 shares @ ฿38.20 |
+| **1. OSP.BK** | ฿19.90 | **300** หุ้น | ฿5,970.00 | ฿19.30 (-3.0%) | ฿21.10 (Swing Target) | RSI: 46.3 | Vol: 1.0x | Swing Score: 85.7 |
+| **2. TRUE.BK** | ฿13.00 | **500** หุ้น | ฿6,500.00 | ฿12.30 (-5.4%) | ฿14.40 (2.0R) | High Volume: 98,525,000 shares @ ฿13.00 |
+| **3. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
+| **4. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
+| **5. PTT.BK** | ฿38.20 | **100** หุ้น | ฿3,820.00 | ฿36.25 (-5.1%) | ฿42.00 (2.0R) | High Volume: 54,885,300 shares @ ฿38.20 |
+| **6. IVL.BK** | ฿23.25 | **300** หุ้น | ฿6,975.00 | ฿22.00 (-5.4%) | ฿25.75 (2.0R) | High Volume: 46,501,500 shares @ ฿23.25 |
 
 ---
 
@@ -61,20 +61,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 2: MPJ.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_MPJ.yaml
-action: buy
-symbol: "MPJ.BK"
-market: "TH"
-shares: 1400
-entry_price: 4.88
-stop_price: 4.72
-target_price: 5.15
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 3: TRUE.BK
+# Order Template 2: TRUE.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_TRUE.yaml
 action: buy
 symbol: "TRUE.BK"
@@ -87,7 +74,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 4: IRPC.BK
+# Order Template 3: IRPC.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IRPC.yaml
 action: buy
 symbol: "IRPC.BK"
@@ -100,7 +87,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 5: GUNKUL.BK
+# Order Template 4: GUNKUL.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_GUNKUL.yaml
 action: buy
 symbol: "GUNKUL.BK"
@@ -113,7 +100,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 6: PTT.BK
+# Order Template 5: PTT.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_PTT.yaml
 action: buy
 symbol: "PTT.BK"
@@ -122,5 +109,18 @@ shares: 100
 entry_price: 38.20
 stop_price: 36.25
 target_price: 42.00
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 6: IVL.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_IVL.yaml
+action: buy
+symbol: "IVL.BK"
+market: "TH"
+shares: 300
+entry_price: 23.25
+stop_price: 22.00
+target_price: 25.75
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
