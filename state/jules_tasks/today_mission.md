@@ -1,9 +1,9 @@
 # 🎯 Jules AI Fund (TH): Daily Mission & Research Briefing
-**วันที่:** 2026-12-28 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
+**วันที่:** 2026-12-29 | **สถานะพอร์ต:** ว่าง 4/4 ไม้ | **เงินทุนเริ่มต้น:** ฿30,000.00 THB
 
 ---
 
-## 🧬 Trader DNA Memory (Gen 3)
+## 🧬 Trader DNA Memory (Gen 4)
 Jules ต้องใช้กฎที่เรียนรู้มาในอดีตมาช่วยตัดสินใจเลือกลงทุน:
 - 📜 Always verify positive Q2/Q3 net profit growth before entering.
 - 📜 Avoid stocks trading within 5 days of XD dividend record date.
