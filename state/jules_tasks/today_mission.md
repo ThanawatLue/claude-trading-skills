@@ -26,8 +26,8 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. OSP.BK** | ฿19.85 | **300** หุ้น | ฿5,955.00 | ฿19.20 (-3.3%) | ฿21.00 (Swing Target) | RSI: 45.5 | Vol: 0.9x | Swing Score: 84.8 |
-| **2. VAYU1.BK** | ฿11.40 | **600** หุ้น | ฿6,840.00 | ฿10.90 (-4.4%) | ฿12.20 (Swing Target) | RSI: 63.7 | Vol: 2.2x | Swing Score: 69.1 |
+| **1. VAYU1.BK** | ฿11.45 | **600** หุ้น | ฿6,870.00 | ฿10.90 (-4.8%) | ฿12.20 (Swing Target) | RSI: 67.8 | Vol: 5.2x | Swing Score: 76.0 |
+| **2. BJC.BK** | ฿22.15 | **300** หุ้น | ฿6,645.00 | ฿21.40 (-3.4%) | ฿23.30 (Swing Target) | RSI: 65.1 | Vol: 2.1x | Swing Score: 70.7 |
 | **3. TRUE.BK** | ฿13.00 | **500** หุ้น | ฿6,500.00 | ฿12.30 (-5.4%) | ฿14.40 (2.0R) | High Volume: 98,525,000 shares @ ฿13.00 |
 | **4. IRPC.BK** | ฿2.88 | **2,400** หุ้น | ฿6,912.00 | ฿2.72 (-5.6%) | ฿3.20 (2.0R) | High Volume: 92,247,300 shares @ ฿2.88 |
 | **5. GUNKUL.BK** | ฿3.84 | **1,800** หุ้น | ฿6,912.00 | ฿3.64 (-5.2%) | ฿4.24 (2.0R) | High Volume: 69,250,300 shares @ ฿3.84 |
@@ -48,28 +48,28 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: OSP.BK
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_OSP.yaml
-action: buy
-symbol: "OSP.BK"
-market: "TH"
-shares: 300
-entry_price: 19.85
-stop_price: 19.20
-target_price: 21.00
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 2: VAYU1.BK
+# Order Template 1: VAYU1.BK
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_VAYU1.yaml
 action: buy
 symbol: "VAYU1.BK"
 market: "TH"
 shares: 600
-entry_price: 11.40
+entry_price: 11.45
 stop_price: 10.90
 target_price: 12.20
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 2: BJC.BK
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_orders/buy_BJC.yaml
+action: buy
+symbol: "BJC.BK"
+market: "TH"
+shares: 300
+entry_price: 22.15
+stop_price: 21.40
+target_price: 23.30
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
