@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. CVNA** | $79.76 | **3** หุ้น | $239.28 | $75.37 (-5.5%) | $89.42 (Swing Target) | RSI: 60.5 | Vol: 1.5x | 1M: +15.7% | 3M: +24.5% |
-| **2. TKO** | $222.17 | **1** หุ้น | $222.17 | $209.95 (-5.5%) | $249.05 (Swing Target) | RSI: 62.6 | Vol: 0.5x | 1M: +15.7% | 3M: +25.1% |
-| **3. SHOP** | $177.28 | **1** หุ้น | $177.28 | $167.53 (-5.5%) | $198.73 (Swing Target) | RSI: 65.7 | Vol: 0.3x | 1M: +27.5% | 3M: +19.2% |
-| **4. SN** | $247.06 | **1** หุ้น | $247.06 | $233.47 (-5.5%) | $276.96 (Swing Target) | RSI: 55.0 | Vol: 1.1x | 1M: +5.4% | 3M: +33.9% |
-| **5. ATI** | $222.55 | **1** หุ้น | $222.55 | $210.31 (-5.5%) | $249.48 (Swing Target) | RSI: 67.4 | Vol: 0.6x | 1M: +22.7% | 3M: +18.2% |
-| **6. OKTA** | $242.50 | **1** หุ้น | $242.50 | $229.16 (-5.5%) | $271.85 (Swing Target) | RSI: 65.9 | Vol: 1.1x | 1M: +18.3% | 3M: +17.6% |
+| **1. CVNA** | $77.78 | **3** หุ้น | $233.34 | $73.50 (-5.5%) | $87.20 (Swing Target) | RSI: 54.5 | Vol: 0.3x | 1M: +10.7% | 3M: +25.3% |
+| **2. CCL** | $30.10 | **8** หุ้น | $240.80 | $28.44 (-5.5%) | $33.75 (Swing Target) | RSI: 54.7 | Vol: 0.3x | 1M: +6.8% | 3M: +22.1% |
+| **3. ATI** | $221.22 | **1** หุ้น | $221.22 | $209.05 (-5.5%) | $247.99 (Swing Target) | RSI: 65.7 | Vol: 0.4x | 1M: +20.7% | 3M: +18.0% |
+| **4. SHOP** | $174.82 | **1** หุ้น | $174.82 | $165.21 (-5.5%) | $195.98 (Swing Target) | RSI: 62.6 | Vol: 0.2x | 1M: +27.8% | 3M: +16.4% |
+| **5. AMT** | $197.46 | **1** หุ้น | $197.46 | $186.60 (-5.5%) | $221.35 (Swing Target) | RSI: 57.1 | Vol: 0.3x | 1M: +7.0% | 3M: +20.7% |
+| **6. ANET** | $232.38 | **1** หุ้น | $232.38 | $219.60 (-5.5%) | $260.51 (Swing Target) | RSI: 67.4 | Vol: 0.4x | 1M: +30.0% | 3M: +13.5% |
 
 ---
 
@@ -54,73 +54,73 @@ action: buy
 symbol: "CVNA"
 market: "US"
 shares: 3
-entry_price: 79.76
-stop_price: 75.37
-target_price: 89.42
+entry_price: 77.78
+stop_price: 73.50
+target_price: 87.20
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 2: TKO
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_TKO.yaml
+# Order Template 2: CCL
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_CCL.yaml
 action: buy
-symbol: "TKO"
+symbol: "CCL"
 market: "US"
-shares: 1
-entry_price: 222.17
-stop_price: 209.95
-target_price: 249.05
+shares: 8
+entry_price: 30.10
+stop_price: 28.44
+target_price: 33.75
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 3: SHOP
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SHOP.yaml
-action: buy
-symbol: "SHOP"
-market: "US"
-shares: 1
-entry_price: 177.28
-stop_price: 167.53
-target_price: 198.73
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 4: SN
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SN.yaml
-action: buy
-symbol: "SN"
-market: "US"
-shares: 1
-entry_price: 247.06
-stop_price: 233.47
-target_price: 276.96
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 5: ATI
+# Order Template 3: ATI
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_ATI.yaml
 action: buy
 symbol: "ATI"
 market: "US"
 shares: 1
-entry_price: 222.55
-stop_price: 210.31
-target_price: 249.48
+entry_price: 221.22
+stop_price: 209.05
+target_price: 247.99
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
 
 ```yaml
-# Order Template 6: OKTA
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_OKTA.yaml
+# Order Template 4: SHOP
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SHOP.yaml
 action: buy
-symbol: "OKTA"
+symbol: "SHOP"
 market: "US"
 shares: 1
-entry_price: 242.50
-stop_price: 229.16
-target_price: 271.85
+entry_price: 174.82
+stop_price: 165.21
+target_price: 195.98
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 5: AMT
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_AMT.yaml
+action: buy
+symbol: "AMT"
+market: "US"
+shares: 1
+entry_price: 197.46
+stop_price: 186.60
+target_price: 221.35
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 6: ANET
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_ANET.yaml
+action: buy
+symbol: "ANET"
+market: "US"
+shares: 1
+entry_price: 232.38
+stop_price: 219.60
+target_price: 260.51
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
