@@ -9,7 +9,7 @@ target_price: 90.49
 t1_price: 87.38
 t2_price: 90.49
 max_chase_pct: 0.01
-created_at: '2026-12-31T01:21:50.282713+00:00'
+created_at: '2026-12-31T13:10:05.550859+00:00'
 expires_at: '2026-12-31T15:00:00+00:00'
 sector: Finance
 cluster: null
@@ -29,7 +29,7 @@ decision_trace:
     price: null
     rsi: 50.68081589172664
     rsi_weekly: null
-    sma20: 80.9211
+    sma20: 80.869
     sma50: 80.2655
     sma200: 75.800525
     perf_1m: 4.647695598625778
