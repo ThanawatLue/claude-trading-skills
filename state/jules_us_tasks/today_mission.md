@@ -26,12 +26,12 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 | Ticker | ราคาล่าสุด | จำนวนซื้อแนะนำ | วงเงินประมาณ | จุด Stop Loss | เป้าทำกำไร (Resistance-Aware) | สรุปประเด็นเด่น |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1. TRP** | $68.58 | **3** หุ้น | $205.74 | $64.81 (-5.5%) | $76.87 (Swing Target) | RSI: 64.6 | Vol: 3.3x | 1M: +8.3% | 3M: +17.7% |
-| **2. TS** | $62.32 | **4** หุ้น | $249.28 | $58.89 (-5.5%) | $69.87 (Swing Target) | RSI: 63.1 | Vol: 1.4x | 1M: +9.3% | 3M: +13.9% |
-| **3. CVNA** | $78.02 | **3** หุ้น | $234.06 | $73.73 (-5.5%) | $87.46 (Swing Target) | RSI: 55.2 | Vol: 0.6x | 1M: +11.0% | 3M: +25.7% |
-| **4. TKO** | $224.36 | **1** หุ้น | $224.36 | $212.02 (-5.5%) | $251.51 (Swing Target) | RSI: 64.3 | Vol: 0.7x | 1M: +15.7% | 3M: +24.8% |
-| **5. SUNB** | $80.72 | **3** หุ้น | $242.16 | $76.28 (-5.5%) | $90.49 (Swing Target) | RSI: 50.7 | Vol: 1.2x | 1M: +4.6% | 3M: +10.6% |
-| **6. SHOP** | $176.06 | **1** หุ้น | $176.06 | $166.38 (-5.5%) | $197.36 (Swing Target) | RSI: 64.1 | Vol: 0.3x | 1M: +28.7% | 3M: +17.2% |
+| **1. TS** | $62.32 | **4** หุ้น | $249.28 | $58.89 (-5.5%) | $69.87 (Swing Target) | RSI: 63.1 | Vol: 1.4x | 1M: +9.3% | 3M: +13.9% |
+| **2. CVNA** | $78.02 | **3** หุ้น | $234.06 | $73.73 (-5.5%) | $87.46 (Swing Target) | RSI: 55.2 | Vol: 0.6x | 1M: +11.0% | 3M: +25.7% |
+| **3. TKO** | $224.36 | **1** หุ้น | $224.36 | $212.02 (-5.5%) | $251.51 (Swing Target) | RSI: 64.3 | Vol: 0.7x | 1M: +15.7% | 3M: +24.8% |
+| **4. SUNB** | $80.72 | **3** หุ้น | $242.16 | $76.28 (-5.5%) | $90.49 (Swing Target) | RSI: 50.7 | Vol: 1.2x | 1M: +4.6% | 3M: +10.6% |
+| **5. SHOP** | $176.06 | **1** หุ้น | $176.06 | $166.38 (-5.5%) | $197.36 (Swing Target) | RSI: 64.1 | Vol: 0.3x | 1M: +28.7% | 3M: +17.2% |
+| **6. ANET** | $233.24 | **1** หุ้น | $233.24 | $220.41 (-5.5%) | $261.47 (Swing Target) | RSI: 67.9 | Vol: 0.6x | 1M: +30.5% | 3M: +13.9% |
 
 ---
 
@@ -48,20 +48,7 @@ Jules ต้องใช้กฎที่เรียนรู้มาใน�
 
 ## 📝 คำสั่งซื้อสำเร็จรูป (Order Templates)
 ```yaml
-# Order Template 1: TRP
-# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_TRP.yaml
-action: buy
-symbol: "TRP"
-market: "US"
-shares: 3
-entry_price: 68.58
-stop_price: 64.81
-target_price: 76.87
-thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
-```
-
-```yaml
-# Order Template 2: TS
+# Order Template 1: TS
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_TS.yaml
 action: buy
 symbol: "TS"
@@ -74,7 +61,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 3: CVNA
+# Order Template 2: CVNA
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_CVNA.yaml
 action: buy
 symbol: "CVNA"
@@ -87,7 +74,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 4: TKO
+# Order Template 3: TKO
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_TKO.yaml
 action: buy
 symbol: "TKO"
@@ -100,7 +87,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 5: SUNB
+# Order Template 4: SUNB
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SUNB.yaml
 action: buy
 symbol: "SUNB"
@@ -113,7 +100,7 @@ thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส�
 ```
 
 ```yaml
-# Order Template 6: SHOP
+# Order Template 5: SHOP
 # หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_SHOP.yaml
 action: buy
 symbol: "SHOP"
@@ -122,5 +109,18 @@ shares: 1
 entry_price: 176.06
 stop_price: 166.38
 target_price: 197.36
+thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
+```
+
+```yaml
+# Order Template 6: ANET
+# หากอนุมัติ ให้บันทึกเป็นไฟล์: state/jules_us_orders/buy_ANET.yaml
+action: buy
+symbol: "ANET"
+market: "US"
+shares: 1
+entry_price: 233.24
+stop_price: 220.41
+target_price: 261.47
 thesis: "วิเคราะห์โมเดลธุรกิจ: [ใส่เหตุผลสั้นๆ ที่นี่] | Catalyst: [ใส่ปัจจัยเร่ง] | แผน: Scale-out 50% ที่ T1 (1.5R), ขยับ Stop บังทุน, ปล่อยรันเนอร์ไป T2 (2.5R)"
 ```
