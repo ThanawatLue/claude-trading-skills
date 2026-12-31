@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T01:30:12+00:00",
+  "generated_at": "2026-12-31T10:01:39+00:00",
   "market": "TH",
   "dna_generation": 4,
   "available_slots": 4,
@@ -48,7 +48,7 @@
         "is_set50": true,
         "is_set100": true,
         "is_sethd": false,
-        "market_cap": 60976122708.0,
+        "market_cap": 60225185208.0,
         "dividend_yield": null,
         "perf_1m": 3.8860103626943006,
         "perf_3m": 26.100628930817614
@@ -105,7 +105,7 @@
         "is_set50": false,
         "is_set100": false,
         "is_sethd": false,
-        "market_cap": 15254220647.0,
+        "market_cap": 15018331233.0,
         "dividend_yield": null,
         "perf_1m": 3.243243243243251,
         "perf_3m": 2.139037433155092
@@ -164,7 +164,7 @@
         "is_set50": true,
         "is_set100": true,
         "is_sethd": false,
-        "market_cap": 171750000000.0,
+        "market_cap": 171000000000.0,
         "dividend_yield": null,
         "perf_1m": 1.7857142857142954,
         "perf_3m": 2.7027027027027093
@@ -223,7 +223,7 @@
         "is_set50": false,
         "is_set100": true,
         "is_sethd": false,
-        "market_cap": 41985162536.0,
+        "market_cap": 41694939576.0,
         "dividend_yield": null,
         "perf_1m": 2.6190476190476226,
         "perf_3m": 7.213930348258703
@@ -282,7 +282,7 @@
         "is_set50": false,
         "is_set100": true,
         "is_sethd": false,
-        "market_cap": 40299003988.0,
+        "market_cap": 40498500956.0,
         "dividend_yield": null,
         "perf_1m": 2.732793522267202,
         "perf_3m": 1.5000000000000036
