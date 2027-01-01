@@ -1,0 +1,86 @@
+order_id: JULES-US-20270101-CVNA
+action: buy
+symbol: CVNA
+market: US
+shares: 1
+entry_price: 77.39
+stop_price: 73.13
+target_price: 86.76
+t1_price: 83.78
+t2_price: 86.76
+max_chase_pct: 0.01
+created_at: '2027-01-01T13:10:06.945534+00:00'
+expires_at: '2027-01-01T15:00:00+00:00'
+sector: Retail Trade
+cluster: null
+target_note: 'T1: $83.78 (1.5R) | T2: $86.76 (2.2R)'
+thesis: 'Autonomous conviction buy: RSI: 53.3 | Vol: 0.8x | 1M: +9.0% | 3M: +20.3%
+  | R/R: 2.20R | Sector/Cluster: Retail Trade | Plan: Scale-out 33% at T1 ($83.78,
+  1.5R), shift stop to BE, trail runner to T2 ($86.76, 2.5R)'
+decision_trace:
+  version: dynamic-v1
+  decision: open
+  symbol: CVNA
+  market: US
+  source_skill: US Pullback (DIP_BUY)
+  predicted_probability: 0.56
+  prior_source: score_lookup
+  features:
+    price: null
+    rsi: 53.31069878614233
+    rsi_weekly: null
+    sma20: 77.6005
+    sma50: 72.11619999999999
+    sma200: 69.14417999999999
+    perf_1m: 9.0
+    perf_3m: 20.301570029535213
+    volume: 5176612.0
+    avg_volume: 6140330.1
+    volume_ratio: 0.8431
+    sma50_distance_pct: null
+    sma20_gap_pct: null
+    sma200_distance_pct: null
+    plan_risk_pct: null
+    plan_reward_pct: null
+    plan_reward_r: null
+    reversal_score: 1.0
+    support_score: null
+    pullback_score: null
+    trend_score: null
+    confirmation_score: 1.0
+  confluence:
+    macro_sector: null
+    fundamental_event: null
+    technical_flow: 1.0
+    risk_reward: 2.1995
+  history:
+    closed_count: 0
+    wins: 0
+    losses: 0
+    sum_realized_r: 0.0
+    avg_loss_r: -1.0
+    posterior_win_rate: 0.5
+    posterior_avg_r: 0.0
+    cooldown_active: false
+  execution:
+    entry: 77.39
+    stop: 73.13
+    target: 86.76
+    gross_reward_r: 2.1995
+    round_trip_cost_r: 0.0
+    net_reward_r: 2.1995
+    effective_reward_r: 2.1995
+  components:
+    raw_score: 98.0
+    predicted_probability: 0.56
+    confirmation_adjustment: 10.0
+    behavior_adjustment: 0.0
+    intelligence_modifier: 0.0
+    nvdr_modifier: 0.0
+    gross_reward_r: 2.1995
+    effective_reward_r: 2.1995
+    expected_net_r: 0.5998
+    decision_score: 110.9988
+  gates:
+    failed: []
+    passed: true
