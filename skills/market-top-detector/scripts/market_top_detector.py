@@ -291,9 +291,8 @@ def main():
     print("=" * 70)
     print()
 
-    # Initialize data client (free Yahoo Finance mode or FMP API)
-    use_yf = bool(args.use_yf or (not args.api_key and not os.getenv("FMP_API_KEY")))
-    if use_yf:
+    # Initialize data client (explicit free Yahoo Finance mode or FMP API)
+    if args.use_yf:
         from yf_client import YFClient
 
         client = YFClient()
@@ -618,6 +617,7 @@ def main():
         "additional_context": additional_context,
     }
 
+    os.makedirs(args.output_dir, exist_ok=True)
     timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     json_file = os.path.join(args.output_dir, f"market_top_{timestamp}.json")
     md_file = os.path.join(args.output_dir, f"market_top_{timestamp}.md")
