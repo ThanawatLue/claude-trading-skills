@@ -102,6 +102,10 @@ FORCE_TEMPLATE_PATHS = (
     "auto_paper.source_rules.vcp-screener.scale_out_r",
     "auto_paper.source_rules.vcp-screener.scale_out_fraction",
     "auto_paper.source_rules.vcp-screener.ratchet_tiers",
+    "auto_paper.source_rules.vcp-screener.profit_lock_days",
+    "auto_paper.source_rules.vcp-screener.profit_lock_min_r",
+    "auto_paper.source_rules.vcp-screener.profit_lock_stop_r",
+    "auto_paper.source_rules.vcp-screener.market_overrides",
     "auto_paper.source_rules.canslim-screener.target_r",
     "auto_paper.source_rules.canslim-screener.take_profit_r",
     "auto_paper.source_rules.canslim-screener.max_hold_days",
@@ -121,6 +125,14 @@ FORCE_TEMPLATE_PATHS = (
     "auto_paper.source_rules.canslim-screener.ratchet_tiers",
     "auto_paper.source_rules.jules_ai.stop_pct_min",
     "auto_paper.source_rules.jules_ai.stop_pct_cap",
+    "auto_paper.source_rules.jules_ai.scale_out_r",
+    "auto_paper.source_rules.jules_ai.scale_out_fraction",
+    "auto_paper.source_rules.jules_ai.max_hold_days",
+    "auto_paper.source_rules.jules_ai.profit_lock_days",
+    "auto_paper.source_rules.jules_ai.profit_lock_min_r",
+    "auto_paper.source_rules.jules_ai.profit_lock_stop_r",
+    "auto_paper.source_rules.jules_ai.ratchet_tiers",
+    "auto_paper.source_rules.jules_ai.market_overrides",
 )
 
 PURGE_STATE_PATHS = (

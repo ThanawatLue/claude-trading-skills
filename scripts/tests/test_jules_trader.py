@@ -983,6 +983,281 @@ class TestJulesTrader(unittest.TestCase):
         self.assertEqual(posture["exposure_ceiling_pct"], 15.0)
         self.assertEqual(posture["source"], "tv_breadth_fallback")
 
+    def test_calculate_order_expiry_after_hours_and_holidays(self):
+        """After-hours staged orders roll forward to the next trading day opening cutoff."""
+        from datetime import datetime, timezone
+
+        # US after close on Thu Dec 31 2026 -> skips Fri Jan 1 holiday + weekend -> Mon Jan 4 15:00 UTC
+        us_exp = jt.calculate_order_expiry(
+            datetime(2026, 12, 31, 20, 30, tzinfo=timezone.utc), market="US"
+        )
+        self.assertEqual(us_exp, datetime(2027, 1, 4, 15, 0, tzinfo=timezone.utc))
+
+        # TH after open cutoff on Wed Dec 30 2026 -> skips Dec 31 + Jan 1 + weekend -> Mon Jan 4 04:00 UTC
+        th_exp = jt.calculate_order_expiry(
+            datetime(2026, 12, 30, 6, 0, tzinfo=timezone.utc), market="TH"
+        )
+        self.assertEqual(th_exp, datetime(2027, 1, 4, 4, 0, tzinfo=timezone.utc))
+
+    def test_holiday_guard_skips_staging_and_defers_queue(self):
+        """Holiday guard skips staging in jules_trader and defers queue in jules_fund without quarantine."""
+        from datetime import datetime, timezone
+
+        import yaml
+
+        holiday_dt = datetime(2027, 1, 1, 14, 0, tzinfo=timezone.utc)
+        res = jt.run_autonomous_decision(market="US", now_dt=holiday_dt)
+        self.assertEqual(res["status"], "HOLD_CASH")
+        self.assertEqual(res.get("posture"), "MARKET_HOLIDAY")
+
+        order_path = self.test_orders / "buy_HOLIDAY.yaml"
+        order_path.write_text(
+            yaml.safe_dump(
+                {
+                    "action": "buy",
+                    "symbol": "NVDA",
+                    "market": "US",
+                    "shares": 1,
+                    "entry_price": 120.0,
+                    "stop_price": 112.0,
+                    "target_price": 140.0,
+                    "expires_at": "2027-01-04T15:00:00+00:00",
+                }
+            ),
+            encoding="utf-8",
+        )
+        with patch.object(
+            jf,
+            "get_orders_dirs",
+            return_value=(self.test_orders, self.test_processed, self.test_quarantine),
+        ):
+            q_res = jf.process_orders_queue(market="US", now_dt=holiday_dt)
+        self.assertEqual(q_res, [])
+        self.assertTrue(order_path.exists())
+        self.assertEqual(list(self.test_quarantine.glob("buy_HOLIDAY*")), [])
+
+    def test_fundamentals_contraction_rejected_and_growth_boosted(self):
+        """Severe YoY earnings contraction (<-15%) is rejected; strong growth gets quality bonus."""
+        from scripts import free_fundamentals as ff
+
+        ff.init_fundamentals_table(self.test_db)
+        ff.upsert_fundamentals(
+            [
+                {
+                    "symbol": "BADFUND.BK",
+                    "market": "TH",
+                    "source": "yfinance",
+                    "latest_period_end": "2026-09-30",
+                    "eps_latest": 0.5,
+                    "eps_yoy_pct": -22.0,
+                    "rev_latest": 100.0,
+                    "rev_yoy_pct": -10.0,
+                    "net_income_latest": 50.0,
+                    "net_income_yoy_pct": -22.0,
+                    "eps_accelerating": False,
+                    "quality_score": -5.0,
+                    "fetched_at": "2026-12-31T00:00:00+00:00",
+                },
+                {
+                    "symbol": "GOODFUND.BK",
+                    "market": "TH",
+                    "source": "yfinance",
+                    "latest_period_end": "2026-09-30",
+                    "eps_latest": 1.5,
+                    "eps_yoy_pct": 30.0,
+                    "rev_latest": 200.0,
+                    "rev_yoy_pct": 20.0,
+                    "net_income_latest": 150.0,
+                    "net_income_yoy_pct": 30.0,
+                    "eps_accelerating": True,
+                    "quality_score": 7.0,
+                    "fetched_at": "2026-12-31T00:00:00+00:00",
+                },
+            ],
+            db_path=self.test_db,
+        )
+        cands = [
+            {
+                "symbol": "BADFUND.BK",
+                "price": 10.0,
+                "stop": 9.40,
+                "target": 12.0,
+                "sector": "Technology",
+                "score": 85.0,
+            },
+            {
+                "symbol": "GOODFUND.BK",
+                "price": 10.0,
+                "stop": 9.40,
+                "target": 12.0,
+                "sector": "Energy",
+                "score": 75.0,
+            },
+        ]
+        winner, _ = jt.evaluate_and_select_trade(
+            candidates=cands,
+            open_positions=[],
+            sector_mods={},
+            equity=30000.0,
+            cash=30000.0,
+            market="TH",
+        )
+        self.assertIsNotNone(winner)
+        self.assertEqual(winner["symbol"], "GOODFUND.BK")
+        self.assertAlmostEqual(winner["final_score"], 82.0)  # 75 + 7 bonus
+        self.assertIsNotNone(winner.get("fundamentals"))
+
+    def test_th_defensive_mode_gates_earnings_and_rs(self):
+        """TH defensive mode rejects negative YoY earnings and weak 20d RS vs SET."""
+        from scripts import free_fundamentals as ff
+
+        ff.init_fundamentals_table(self.test_db)
+        ff.upsert_fundamentals(
+            [
+                {
+                    "symbol": "NEGEPS.BK",
+                    "market": "TH",
+                    "source": "yfinance",
+                    "latest_period_end": "2026-09-30",
+                    "eps_latest": 0.9,
+                    "eps_yoy_pct": -5.0,
+                    "rev_yoy_pct": 0.0,
+                    "net_income_yoy_pct": -5.0,
+                    "eps_accelerating": False,
+                    "quality_score": -2.0,
+                    "fetched_at": "2026-12-31T00:00:00+00:00",
+                },
+                {
+                    "symbol": "LEAD.BK",
+                    "market": "TH",
+                    "source": "yfinance",
+                    "latest_period_end": "2026-09-30",
+                    "eps_latest": 1.2,
+                    "eps_yoy_pct": 12.0,
+                    "rev_yoy_pct": 10.0,
+                    "net_income_yoy_pct": 12.0,
+                    "eps_accelerating": True,
+                    "quality_score": 4.0,
+                    "fetched_at": "2026-12-31T00:00:00+00:00",
+                },
+            ],
+            db_path=self.test_db,
+        )
+        from datetime import date, timedelta
+
+        start_d = date(2026, 10, 1)
+        with sqlite3.connect(self.test_db) as conn:
+            for i in range(55):
+                d = (start_d + timedelta(days=i)).isoformat()
+                # Benchmark flat at 100
+                conn.execute(
+                    "INSERT INTO price_bar VALUES ('^SET.BK', ?, 100, 101, 99, 100, 1000)", (d,)
+                )
+                # WEAKRS down -1% over 20d (priced around 10.0)
+                w_close = 10.1 - (i * 0.004)
+                conn.execute(
+                    "INSERT INTO price_bar VALUES ('WEAKRS.BK', ?, ?, ?, ?, ?, 1000)",
+                    (d, w_close, w_close + 0.1, w_close - 0.1, w_close),
+                )
+                # LEAD up steadily over 55d (+5% over last 20d, above SMA50, expanding volume)
+                l_close = 9.00 + (i * 0.0185)
+                l_vol = 2000 if i == 54 else 1000
+                conn.execute(
+                    "INSERT INTO price_bar VALUES ('LEAD.BK', ?, ?, ?, ?, ?, ?)",
+                    (d, l_close, l_close + 0.1, l_close - 0.1, l_close, l_vol),
+                )
+            conn.commit()
+
+        cands = [
+            {
+                "symbol": "NEGEPS.BK",
+                "price": 10.0,
+                "stop": 9.40,
+                "target": 12.0,
+                "sector": "Bank",
+                "score": 85.0,
+            },
+            {
+                "symbol": "WEAKRS.BK",
+                "price": 10.0,
+                "stop": 9.40,
+                "target": 12.0,
+                "sector": "Food",
+                "score": 85.0,
+            },
+            {
+                "symbol": "LEAD.BK",
+                "price": 10.0,
+                "stop": 9.40,
+                "target": 12.0,
+                "sector": "Tech",
+                "source": "Thai Swing (MOMENTUM)",
+                "score": 78.0,
+                "rsi": 58.0,
+                "perf_3m": 12.0,
+            },
+        ]
+        winner, reason = jt.evaluate_and_select_trade(
+            candidates=cands,
+            open_positions=[],
+            sector_mods={},
+            equity=30000.0,
+            cash=30000.0,
+            market="TH",
+            defensive_mode=True,
+        )
+        self.assertIsNotNone(winner, reason)
+        self.assertEqual(winner["symbol"], "LEAD.BK")
+        self.assertGreaterEqual(winner["rs_20d"], 2.0)
+
+    def test_calibrated_prior_wired_into_decision_engine(self):
+        """Verify calibrated prior from ledger_calibration_table is passed to evaluate_signal."""
+        fake_table = {
+            "total_samples": 25,
+            "by_source": {
+                "thai-swing-momentum": {
+                    "__all__": {"sample_size": 25, "win_rate": 0.64, "avg_theoretical_r": 0.45}
+                }
+            },
+        }
+        captured = {}
+
+        def _spy_eval(ctx):
+            captured.update(ctx)
+            return {
+                "decision": "open",
+                "components": {"decision_score": 82.0, "expected_net_r": 0.25},
+                "gates": {"passed": True, "failed": []},
+            }
+
+        with (
+            patch(
+                "scripts.expectancy_calibrator.ledger_calibration_table", return_value=fake_table
+            ),
+            patch("scripts.decision_engine.evaluate_signal", side_effect=_spy_eval),
+        ):
+            winner, _ = jt.evaluate_and_select_trade(
+                candidates=[
+                    {
+                        "symbol": "CAL.BK",
+                        "price": 10.0,
+                        "stop": 9.40,
+                        "target": 12.0,
+                        "sector": "Tech",
+                        "source": "thai-swing-momentum",
+                        "score": 80.0,
+                    }
+                ],
+                open_positions=[],
+                sector_mods={},
+                equity=30000.0,
+                cash=30000.0,
+                market="TH",
+            )
+        self.assertIsNotNone(winner)
+        self.assertTrue(captured.get("use_calibrated_prior"))
+        self.assertEqual(captured["calibrated_prior"]["win_rate"], 0.64)
+
 
 if __name__ == "__main__":
     unittest.main()

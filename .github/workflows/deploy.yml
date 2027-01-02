@@ -87,6 +87,8 @@ jobs:
             "$PROJECT_DIR/.venv/bin/python" scripts/sync_automation_config_defaults.py \
               --template "$PROJECT_DIR/config/automation_config.template.yaml" \
               --state "$PROJECT_DIR/state/automation_config.yaml"
+            "$PROJECT_DIR/.venv/bin/python" scripts/signal_ledger.py --db-path "$PROJECT_DIR/state/market_cache.db" backfill-risk || true
+            "$PROJECT_DIR/.venv/bin/python" scripts/signal_ledger.py --db-path "$PROJECT_DIR/state/market_cache.db" update-outcomes || true
 
             SERVICE_NAME="${DASHBOARD_SERVICE_INPUT:-dashboard.service}"
             DASHBOARD_PORT=80

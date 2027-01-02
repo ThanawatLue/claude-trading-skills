@@ -84,9 +84,15 @@ DEFAULT_SOURCE_RULES = {
         "time_stop_min_r": -0.5,
         "velocity_stall_days": 8,
         "velocity_min_mfe_r": 0.3,
+        "profit_lock_days": 5,
+        "profit_lock_min_r": 0.5,
+        "profit_lock_stop_r": 0.25,
         "early_fakeout_enabled": True,
         "early_fakeout_vol_ratio": 0.40,
         "early_fakeout_max_mfe_r": 0.20,
+        "market_overrides": {
+            "US": {"max_hold_days": 10},
+        },
     },
     "vcp": {
         "take_profit_r": 2.2,
@@ -110,13 +116,16 @@ DEFAULT_SOURCE_RULES = {
     },
     "jules_ai": {
         "use_scale_out": True,
-        "scale_out_r": 1.5,
-        "scale_out_fraction": 0.33,
+        "scale_out_r": 1.0,
+        "scale_out_fraction": 0.5,
         "take_profit_r": 2.5,
-        "max_hold_days": 15,
+        "max_hold_days": 12,
         "time_stop_min_r": -0.5,
         "velocity_stall_days": 8,
         "velocity_min_mfe_r": 0.3,
+        "profit_lock_days": 5,
+        "profit_lock_min_r": 0.5,
+        "profit_lock_stop_r": 0.25,
         "early_fakeout_enabled": True,
         "early_fakeout_vol_ratio": 0.40,
         "early_fakeout_max_mfe_r": 0.20,
@@ -125,6 +134,9 @@ DEFAULT_SOURCE_RULES = {
             [1.15, 0.10],
             [2.0, 1.0],
         ],
+        "market_overrides": {
+            "US": {"max_hold_days": 10},
+        },
     },
 }
 
@@ -151,9 +163,19 @@ def _load_exit_rules() -> dict[str, dict[str, float]]:
     return rules
 
 
-def _rule_for_source(source: str | None, rules: dict[str, dict[str, float]]) -> dict[str, float]:
+def _rule_for_source(
+    source: str | None,
+    rules: dict[str, dict],
+    market: str | None = None,
+) -> dict:
     key = (source or "").strip().lower()
-    return rules.get(key, {})
+    base = dict(rules.get(key, {}))
+    if market:
+        overrides = base.get("market_overrides")
+        mkt_key = market.strip().upper()
+        if isinstance(overrides, dict) and isinstance(overrides.get(mkt_key), dict):
+            base.update(overrides[mkt_key])
+    return base
 
 
 def _execution_state_for_open(conn: sqlite3.Connection, trade_id: int) -> str | None:
@@ -287,7 +309,8 @@ def update_one(
         datetime.fromisoformat(_now_iso()).replace(tzinfo=None)
         - datetime.fromisoformat(row["entry_at"]).replace(tzinfo=None)
     ).days
-    rule = _rule_for_source(row["source"], source_rules)
+    market_key = row["market"] if "market" in row.keys() else None
+    rule = _rule_for_source(row["source"], source_rules, market=market_key)
     take_profit_r = rule.get("take_profit_r")
     max_hold_days = rule.get("max_hold_days")
     time_stop_min_r = float(rule.get("time_stop_min_r", 0.0))
@@ -414,6 +437,41 @@ def update_one(
                         "UPDATE paper_trade SET stop_price=? WHERE id=?",
                         (round(stop_price, 4), row["id"]),
                     )
+
+    # Day-N Profit-Lock Trail (prevent profitable swing trades from round-tripping to stops)
+    profit_lock_days = rule.get("profit_lock_days")
+    if profit_lock_days is not None and risk_per_share > 0 and days >= int(profit_lock_days):
+        profit_lock_min_r = float(rule.get("profit_lock_min_r", 0.5))
+        profit_lock_stop_r = float(rule.get("profit_lock_stop_r", 0.25))
+        if r_mult >= profit_lock_min_r:
+            if side == "long":
+                lock_stop = entry + (risk_per_share * profit_lock_stop_r)
+                if is_th_market:
+                    try:
+                        sys.path.insert(0, str(PROJECT_ROOT))
+                        from scripts import jules_trader as jt
+
+                        lock_stop = jt.round_to_set_tick(lock_stop, "ceil")
+                        if profit_lock_stop_r >= 0:
+                            lock_stop = max(lock_stop, jt.step_set_ticks(entry, +1))
+                    except Exception:
+                        pass
+                if lock_stop > stop_price:
+                    stop_price = lock_stop
+                    with _db() as conn:
+                        conn.execute(
+                            "UPDATE paper_trade SET stop_price=? WHERE id=?",
+                            (round(stop_price, 4), row["id"]),
+                        )
+            else:
+                lock_stop = entry - (risk_per_share * profit_lock_stop_r)
+                if lock_stop < stop_price:
+                    stop_price = lock_stop
+                    with _db() as conn:
+                        conn.execute(
+                            "UPDATE paper_trade SET stop_price=? WHERE id=?",
+                            (round(stop_price, 4), row["id"]),
+                        )
 
     # Early Fakeout / Volume Collapse check (Day 1 or 2)
     early_fakeout_enabled = bool(rule.get("early_fakeout_enabled", True))
@@ -771,7 +829,8 @@ def update_all() -> list[dict]:
             )
             days_since_entry = (now_dt - entry_dt).days
             stale_mark_days = (now_dt - last_upd_dt).days
-            rule = _rule_for_source(row["source"], source_rules)
+            market_key = row["market"] if "market" in row.keys() else None
+            rule = _rule_for_source(row["source"], source_rules, market=market_key)
             max_hold_days = int(rule.get("max_hold_days") or 15)
             if days_since_entry >= max_hold_days and stale_mark_days >= 5:
                 fallback_price = float(row["last_price"] or row["entry_price"])

@@ -221,7 +221,12 @@ class TestJulesUSEngine(unittest.TestCase):
             ),
             patch.object(jf, "_get_latest_price", return_value=220.0),
         ):
-            results = jf.process_orders_queue(market="US")
+            from datetime import datetime, timezone
+
+            results = jf.process_orders_queue(
+                market="US",
+                now_dt=datetime(2027, 1, 4, 14, 30, tzinfo=timezone.utc),
+            )
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0]["status"], "executed")
 

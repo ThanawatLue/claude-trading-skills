@@ -133,6 +133,13 @@ def parse_arguments():
         help="Use static default ETF basket instead of dynamic selection",
     )
 
+    # Data source
+    parser.add_argument(
+        "--use-yf",
+        action="store_true",
+        help="Use free Yahoo Finance client instead of FMP API",
+    )
+
     # Output
     parser.add_argument("--output-dir", default="reports/", help="Output directory for reports")
 
@@ -284,13 +291,22 @@ def main():
     print("=" * 70)
     print()
 
-    # Initialize FMP client
-    try:
-        client = FMPClient(api_key=args.api_key)
-        print("FMP API client initialized")
-    except ValueError as e:
-        print(f"ERROR: {e}", file=sys.stderr)
-        sys.exit(1)
+    # Initialize data client (free Yahoo Finance mode or FMP API)
+    use_yf = bool(args.use_yf or (not args.api_key and not os.getenv("FMP_API_KEY")))
+    if use_yf:
+        from yf_client import YFClient
+
+        client = YFClient()
+        data_mode = "Yahoo Finance (free) + CLI inputs"
+        print("Yahoo Finance client initialized (free mode)")
+    else:
+        try:
+            client = FMPClient(api_key=args.api_key)
+            data_mode = "FMP API + CLI inputs"
+            print("FMP API client initialized")
+        except ValueError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            sys.exit(1)
 
     # ========================================================================
     # Step 1: Fetch shared data (indices, ETFs)
@@ -565,7 +581,7 @@ def main():
     analysis = {
         "metadata": {
             "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "data_mode": "FMP API + CLI inputs",
+            "data_mode": data_mode,
             "api_calls": client.get_api_stats(),
             "cli_inputs": {
                 "breadth_200dma": effective_breadth_200dma,

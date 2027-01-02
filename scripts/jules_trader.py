@@ -14,7 +14,7 @@ import logging
 import re
 import sqlite3
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
@@ -167,22 +167,36 @@ def compute_breakeven_stop_th(
 def calculate_order_expiry(now_dt: datetime, market: str = "TH") -> datetime:
     """Calculate order expiration TTL.
 
-    Ensures pre-market staged orders remain valid through the market opening execution
-    window rather than expiring prematurely before the opening bell.
+    Ensures staged orders remain valid through the next market opening execution
+    window rather than expiring after hours, on weekends, or on holidays.
     - TH: Valid at least through 11:00 ICT (04:00 UTC) or now + 45m.
-    - US: Valid at least through 10:30 ET (15:00 UTC) or now + 45m.
+    - US: Valid at least through 10:00/11:00 ET (15:00 UTC) or now + 45m.
     """
-    default_expiry = datetime.fromtimestamp(now_dt.timestamp() + 2700, tz=timezone.utc)
+    from scripts.market_calendar import is_trading_day, next_trading_day
+
+    now_utc = (
+        now_dt.astimezone(timezone.utc)
+        if now_dt.tzinfo is not None
+        else now_dt.replace(tzinfo=timezone.utc)
+    )
+    default_expiry = now_utc + timedelta(minutes=45)
     m = market.upper()
     if m == "TH":
-        today_open_cutoff = now_dt.replace(hour=4, minute=0, second=0, microsecond=0)
-        if now_dt < today_open_cutoff:
-            return max(default_expiry, today_open_cutoff)
+        cutoff_hour = 4
     elif m == "US":
-        today_open_cutoff = now_dt.replace(hour=15, minute=0, second=0, microsecond=0)
-        if now_dt < today_open_cutoff:
-            return max(default_expiry, today_open_cutoff)
-    return default_expiry
+        cutoff_hour = 15
+    else:
+        return default_expiry
+
+    today_open_cutoff = now_utc.replace(hour=cutoff_hour, minute=0, second=0, microsecond=0)
+    if is_trading_day(now_utc.date(), market=m) and now_utc < today_open_cutoff:
+        return max(default_expiry, today_open_cutoff)
+
+    nxt = next_trading_day(now_utc.date(), market=m)
+    next_open_cutoff = datetime(
+        nxt.year, nxt.month, nxt.day, cutoff_hour, 0, 0, tzinfo=timezone.utc
+    )
+    return max(default_expiry, next_open_cutoff)
 
 
 def init_decision_ledger(db_path: Path | None = None) -> None:
@@ -644,14 +658,72 @@ def evaluate_and_select_trade(
     risk_mult: float = 1.0,
     market: str = "TH",
     allow_only_dip_buy: bool = False,
+    defensive_mode: bool = False,
 ) -> tuple[dict[str, Any] | None, str]:
-    """Filter and rank candidates according to liquidity, sector, and risk-reward gates."""
+    """Filter and rank candidates according to liquidity, sector, fundamental, and risk-reward gates."""
     if not candidates:
         return None, "No candidates provided in mission"
 
     market_clean = market.upper()
     curr_sym = "$" if market_clean == "US" else "฿"
 
+    # Load read-only SQLite context once (benchmark bars + empirical calibration table)
+    bench_bars: list[dict[str, Any]] = []
+    cal_table: dict[str, Any] | None = None
+    db_conn: sqlite3.Connection | None = None
+    if DB_PATH.exists():
+        try:
+            db_conn = sqlite3.connect(DB_PATH, timeout=10.0)
+            db_conn.row_factory = sqlite3.Row
+            from scripts import auto_paper as ap
+            from scripts import expectancy_calibrator as ec
+
+            bench_bars = ap._load_benchmark_bars(db_conn, market=market_clean, limit=260)
+            cal_table = ec.ledger_calibration_table(
+                db_conn, market=market_clean, horizon_days=20, min_samples=10
+            )
+        except Exception as ctx_err:
+            logger.debug("Optional SQLite context load skipped: %s", ctx_err)
+
+    try:
+        return _evaluate_and_select_trade_impl(
+            candidates=candidates,
+            open_positions=open_positions,
+            sector_mods=sector_mods,
+            equity=equity,
+            cash=cash,
+            risk_mult=risk_mult,
+            market_clean=market_clean,
+            curr_sym=curr_sym,
+            allow_only_dip_buy=allow_only_dip_buy,
+            defensive_mode=defensive_mode,
+            db_conn=db_conn,
+            bench_bars=bench_bars,
+            cal_table=cal_table,
+        )
+    finally:
+        if db_conn is not None:
+            try:
+                db_conn.close()
+            except Exception:
+                pass
+
+
+def _evaluate_and_select_trade_impl(
+    candidates: list[dict[str, Any]],
+    open_positions: list[dict[str, Any]],
+    sector_mods: dict[str, float],
+    equity: float,
+    cash: float,
+    risk_mult: float,
+    market_clean: str,
+    curr_sym: str,
+    allow_only_dip_buy: bool,
+    defensive_mode: bool,
+    db_conn: sqlite3.Connection | None,
+    bench_bars: list[dict[str, Any]],
+    cal_table: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, str]:
     open_sectors = {
         p.get("sector") for p in open_positions if p.get("sector") and p.get("sector") != "N/A"
     }
@@ -736,18 +808,18 @@ def evaluate_and_select_trade(
                 rejection_reasons.append(msg)
                 continue
 
-        # Stop Width Sanity Gate (postmortem-calibrated):
-        # - TH DIP_BUY: 4.0% floor (avoids -3.1% noise whipouts like VIH.BK/SMT.BK)
-        # - TH Momentum: 5.0% floor (avoids -3.8% whipouts like RCL.BK)
+        # Stop Width Sanity Gate (postmortem-calibrated, aligned with automation_config.yaml):
+        # - TH DIP_BUY: 4.5% floor (avoids noise whipouts like VIH.BK/SMT.BK)
+        # - TH Momentum: 5.5% floor in defensive mode else 5.0%
         # - US Swing: 5.5% floor, 8.0% max (avoids -4.5% whipouts on SHOP/ANET/HPE)
         if market_clean == "US":
             min_stop_floor = 5.5
             max_stop_cap = 8.0
         elif is_dip:
-            min_stop_floor = 4.0
+            min_stop_floor = 4.5
             max_stop_cap = 7.5
         else:
-            min_stop_floor = 5.0
+            min_stop_floor = 5.5 if defensive_mode else 5.0
             max_stop_cap = 7.5
 
         raw_stop_pct = ((entry_tick - stop_tick) / entry_tick) * 100.0
@@ -775,19 +847,20 @@ def evaluate_and_select_trade(
             continue
 
         # Target Calculation:
-        # - TH DIP_BUY: tactical 1.5R swing target (matches +1.20R live winners RJH/ASEFA)
-        # - TH Momentum: realistic 1.8R SET target (avoids unreachable +11% stalls like BANPU/KCE)
-        # - US Swing: T1=1.5R, T2=2.2R
+        # - T1 = 1.0R partial scale-out (50%) to eliminate round-trip give-backs
+        # - TH DIP_BUY: T2/final = 1.5R swing target (matches +1.20R live winners RJH/ASEFA)
+        # - TH Momentum: T2/final = 1.8R SET target (avoids unreachable +11% stalls like BANPU/KCE)
+        # - US Swing: T1=1.0R, T2=2.2R
         if market_clean == "TH" and is_dip:
-            t1_price = round_to_set_tick(entry_tick + (risk_dist * 1.5), "down")
-            final_target = round_to_set_tick(max(t1_price, target_tick), "down")
-            t2_price = final_target
+            t1_price = round_to_set_tick(entry_tick + (risk_dist * 1.0), "down")
+            t2_price = round_to_set_tick(entry_tick + (risk_dist * 1.5), "down")
+            final_target = round_to_set_tick(max(t2_price, target_tick), "down")
         elif market_clean == "TH":
-            t1_price = round_to_set_tick(entry_tick + (risk_dist * 1.5), "down")
+            t1_price = round_to_set_tick(entry_tick + (risk_dist * 1.0), "down")
             t2_price = round_to_set_tick(entry_tick + (risk_dist * 1.8), "down")
             final_target = t2_price
         else:
-            t1_price = round(entry_tick + (risk_dist * 1.5), 2)
+            t1_price = round(entry_tick + (risk_dist * 1.0), 2)
             t2_price = round(entry_tick + (risk_dist * 2.2), 2)
             final_target = max(t2_price, target_tick)
 
@@ -826,8 +899,76 @@ def evaluate_and_select_trade(
             except Exception as e:
                 logger.debug("NVDR filter check failed for %s: %s", sym, e)
 
+        # Free Fundamentals Quality & Earnings Contraction Gate (SEC EDGAR US / yfinance TH)
+        fund_snapshot: dict[str, Any] | None = None
+        fund_bonus = 0.0
+        if db_conn is not None:
+            try:
+                from scripts import free_fundamentals as ff
+
+                fund_snapshot = ff.get_cached_fundamentals(db_conn, sym)
+            except Exception as fund_err:
+                logger.debug("Fundamentals lookup skipped for %s: %s", sym, fund_err)
+                fund_snapshot = None
+
+        if fund_snapshot:
+            earnings_yoy = (
+                fund_snapshot.get("eps_yoy_pct")
+                if fund_snapshot.get("eps_yoy_pct") is not None
+                else fund_snapshot.get("net_income_yoy_pct")
+            )
+            if earnings_yoy is not None:
+                try:
+                    ey = float(earnings_yoy)
+                    if ey < -15.0:
+                        msg = f"{sym} (fundamental contraction YoY {ey:+.1f}% < -15.0%)"
+                        logger.info("Candidate %s rejected: %s", sym, msg)
+                        rejection_reasons.append(msg)
+                        continue
+                    if market_clean == "TH" and defensive_mode and ey < 0.0:
+                        msg = f"{sym} (TH defensive gate: negative earnings YoY {ey:+.1f}%)"
+                        logger.info("Candidate %s rejected: %s", sym, msg)
+                        rejection_reasons.append(msg)
+                        continue
+                except (TypeError, ValueError):
+                    pass
+            try:
+                q_score = float(fund_snapshot.get("quality_score") or 0.0)
+                fund_bonus = max(-5.0, min(8.0, q_score))
+            except (TypeError, ValueError):
+                fund_bonus = 0.0
+
+        # Load stock bars for TH defensive 20d RS gate and decision_engine enrichment
+        stock_bars: list[dict[str, Any]] = []
+        rs_20d: float | None = None
+        if db_conn is not None:
+            try:
+                from scripts import auto_paper as ap
+
+                stock_bars = ap._load_symbol_bars(db_conn, sym, limit=260)
+            except Exception:
+                stock_bars = []
+        if len(stock_bars) >= 21 and len(bench_bars) >= 21:
+            try:
+                s_now = float(stock_bars[-1]["close"])
+                s_past = float(stock_bars[-21]["close"])
+                b_now = float(bench_bars[-1]["close"])
+                b_past = float(bench_bars[-21]["close"])
+                if s_past > 0 and b_past > 0:
+                    s_ret = ((s_now - s_past) / s_past) * 100.0
+                    b_ret = ((b_now - b_past) / b_past) * 100.0
+                    rs_20d = round(s_ret - b_ret, 2)
+            except (TypeError, ValueError, KeyError):
+                rs_20d = None
+
+        if market_clean == "TH" and defensive_mode and rs_20d is not None and rs_20d < 2.0:
+            msg = f"{sym} (TH defensive gate: 20d RS {rs_20d:+.1f}% < +2.0% vs SET)"
+            logger.info("Candidate %s rejected: %s", sym, msg)
+            rejection_reasons.append(msg)
+            continue
+
         base_score = float(cand.get("score") or 60.0)
-        final_score = base_score + sector_bonus + nvdr_bonus
+        final_score = base_score + sector_bonus + nvdr_bonus + fund_bonus
 
         # Anti-Chasing Overbought RSI Filter
         rsi_val = cand.get("rsi")
@@ -901,7 +1042,7 @@ def evaluate_and_select_trade(
                     payload_data[k] = cand[k]
 
             min_conf = 0.60
-            eval_context = {
+            eval_context: dict[str, Any] = {
                 "symbol": sym,
                 "market": market_clean,
                 "source_skill": source_name,
@@ -916,6 +1057,18 @@ def evaluate_and_select_trade(
                 "min_confirmation_score": min_conf,
                 "min_expected_net_r": 0.05,
             }
+            if len(stock_bars) >= 20:
+                eval_context["bars"] = stock_bars
+                eval_context["enrich_features_from_bars"] = True
+            if cal_table and int(cal_table.get("total_samples") or 0) > 0:
+                from scripts import expectancy_calibrator as ec
+
+                cal_prior = ec.lookup_calibrated_prior(
+                    cal_table, source_name, base_score, min_samples=10
+                )
+                if cal_prior is not None:
+                    eval_context["calibrated_prior"] = cal_prior
+                    eval_context["use_calibrated_prior"] = True
             trace = decision_engine.evaluate_signal(eval_context)
             if trace.get("decision") != "open":
                 failed_gates = trace.get("gates", {}).get("failed", [])
@@ -967,10 +1120,12 @@ def evaluate_and_select_trade(
                 "decision_trace": trace,
                 "nvdr_status": nvdr_status,
                 "nvdr_bonus": nvdr_bonus,
+                "fundamentals": fund_snapshot,
+                "rs_20d": rs_20d,
                 "est_cost": est_cost,
                 "sector": sector,
                 "cluster": cluster,
-                "target_note": f"T1: {curr_sym}{t1_price:.2f} (1.5R) | T2: {curr_sym}{final_target:.2f} ({t2_r:.1f}R)",
+                "target_note": f"T1: {curr_sym}{t1_price:.2f} (1.0R) | T2: {curr_sym}{final_target:.2f} ({t2_r:.1f}R)",
             }
         )
 
@@ -994,11 +1149,18 @@ def run_autonomous_decision(
     force: bool = False,
     dry_run: bool = False,
     market: str = "TH",
+    now_dt: datetime | None = None,
 ) -> dict[str, Any]:
     """Execute the full autonomous decision cycle for today."""
+    from scripts.market_calendar import is_market_holiday, market_local_date
+
     market_clean = market.upper()
     curr_sym = "$" if market_clean == "US" else "฿"
     min_cash_required = MIN_CASH_REQUIRED_US if market_clean == "US" else MIN_CASH_REQUIRED_TH
+
+    effective_now = now_dt or datetime.now(timezone.utc)
+    if effective_now.tzinfo is None:
+        effective_now = effective_now.replace(tzinfo=timezone.utc)
 
     orders_dir, staged_orders_dir, _, _, mission_json = get_trader_paths(market_clean)
     if market_clean == "TH":
@@ -1007,10 +1169,25 @@ def run_autonomous_decision(
         staged_orders_dir = STAGED_ORDERS_DIR
         mission_json = MISSION_JSON
 
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    today_str = (
+        market_local_date(effective_now, market=market_clean).isoformat()
+        if now_dt is not None
+        else datetime.now().strftime("%Y-%m-%d")
+    )
     logger.info("=== JULES AUTONOMOUS DECISION ENGINE (%s) START: %s ===", market_clean, today_str)
 
     init_decision_ledger()
+
+    # 0. Market Holiday Guard (never stage orders on named exchange holidays)
+    local_d = market_local_date(effective_now, market=market_clean)
+    if not force and is_market_holiday(local_d, market=market_clean):
+        msg = f"{market_clean} market closed for holiday ({local_d.isoformat()}). Holding cash."
+        logger.info(msg)
+        if not dry_run:
+            record_decision(
+                today_str, "HOLD_CASH", None, None, "MARKET_HOLIDAY", msg, market=market_clean
+            )
+        return {"status": "HOLD_CASH", "reason": msg, "posture": "MARKET_HOLIDAY"}
 
     # 1. Idempotency Check (prevent duplicate order staging while allowing intraday cycles if prior pass held cash)
     if not force:
@@ -1113,6 +1290,7 @@ def run_autonomous_decision(
     sector_mods = get_sector_momentum_mapping() if market_clean == "TH" else {}
 
     # 6. Evaluate and Pick Best Setup
+    th_defensive_mode = (market_clean == "TH") and (allow_only_dip_buy or comp_score < 50.0)
     winner, select_reason = evaluate_and_select_trade(
         candidates=candidates,
         open_positions=open_pos,
@@ -1122,6 +1300,7 @@ def run_autonomous_decision(
         risk_mult=risk_mult,
         market=market_clean,
         allow_only_dip_buy=allow_only_dip_buy,
+        defensive_mode=th_defensive_mode,
     )
 
     if not winner:
@@ -1134,10 +1313,9 @@ def run_autonomous_decision(
 
     # 7. Stage Valid Order
     sym = winner["symbol"]
-    order_id = f"JULES-{market_clean}-{datetime.now().strftime('%Y%m%d')}-{sym.replace('.BK', '')}"
-    now_dt = datetime.now(timezone.utc)
-    # Order valid for opening window (TTL aware of market open)
-    expires_dt = calculate_order_expiry(now_dt, market=market_clean)
+    order_id = f"JULES-{market_clean}-{today_str.replace('-', '')}-{sym.replace('.BK', '')}"
+    # Order valid for next trading day's opening window (TTL aware of market open & holidays)
+    expires_dt = calculate_order_expiry(effective_now, market=market_clean)
 
     order_payload = {
         "order_id": order_id,
@@ -1151,7 +1329,7 @@ def run_autonomous_decision(
         "t1_price": winner.get("t1_price"),
         "t2_price": winner.get("t2_price"),
         "max_chase_pct": MAX_CHASE_PCT,
-        "created_at": now_dt.isoformat(),
+        "created_at": effective_now.isoformat(),
         "expires_at": expires_dt.isoformat(),
         "sector": winner["sector"],
         "cluster": winner.get("cluster"),
@@ -1159,7 +1337,7 @@ def run_autonomous_decision(
         "thesis": (
             f"Autonomous conviction buy: {winner['candidate'].get('highlights', '')} | "
             f"R/R: {winner['rr_ratio']:.2f}R | Sector/Cluster: {winner.get('cluster') or winner['sector']} | "
-            f"Plan: Scale-out 33% at T1 ({curr_sym}{winner.get('t1_price', 0):.2f}, 1.5R), shift stop to BE, trail runner to T2 ({curr_sym}{winner.get('t2_price', 0):.2f}, 2.5R)"
+            f"Plan: Scale-out 50% at T1 ({curr_sym}{winner.get('t1_price', 0):.2f}, 1.0R), shift stop to BE, trail runner to T2 ({curr_sym}{winner.get('t2_price', 0):.2f}, 2.5R)"
         ),
     }
     if winner.get("decision_trace"):

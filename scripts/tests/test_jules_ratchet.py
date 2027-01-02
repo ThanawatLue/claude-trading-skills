@@ -75,7 +75,7 @@ class TestJulesRatchetAndResistance(unittest.TestCase):
             shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_jules_ratchet_breakeven_trigger(self):
-        """Verify that when a jules_ai trade reaches T1 (+1.5R), 50% is scaled out,
+        """Verify that when a jules_ai trade reaches T1 (+1.0R), 50% is scaled out,
         stop is moved to breakeven (+0.05R buffer), and subsequent reversal closes
         the remaining runner as closed_ratchet while preserving T1 profits."""
         trade = jf.execute_buy(
@@ -92,17 +92,18 @@ class TestJulesRatchetAndResistance(unittest.TestCase):
         pos = paper_trade.list_positions(status_filter="open")[0]
         self.assertEqual(pos["stop_price"], 9.0)
 
-        # Step 0: Price rises to 10.55 (+0.55R) -> NO premature ratchet trap! Stop stays at 9.0
+        # Step 0: Price rises to 10.55 (+0.55R) -> NO premature ratchet or scale-out! Stop stays at 9.0
         with patch("update_marks._now_iso", return_value="2026-09-15T09:15:00+00:00"):
             with patch("update_marks._fetch_price", return_value=10.55):
                 res0 = update_marks.update_all()
         self.assertEqual(res0[0]["action"], "marked")
+        self.assertNotIn("scale_out", res0[0])
         pos_after_half_r = paper_trade.list_positions(status_filter="open")[0]
         self.assertEqual(pos_after_half_r["stop_price"], 9.0)  # Preserved initial stop!
 
-        # Step 1: Price reaches T1 at 11.55 (+1.55R) -> triggers 50% scale-out and shifts stop to breakeven
+        # Step 1: Price reaches T1 at 11.05 (+1.05R) -> triggers 50% scale-out and shifts stop to breakeven
         with patch("update_marks._now_iso", return_value="2026-09-15T09:30:00+00:00"):
-            with patch("update_marks._fetch_price", return_value=11.55):
+            with patch("update_marks._fetch_price", return_value=11.05):
                 res1 = update_marks.update_all()
 
         self.assertEqual(res1[0]["action"], "marked")
@@ -120,7 +121,7 @@ class TestJulesRatchetAndResistance(unittest.TestCase):
         closed_pos = paper_trade.list_positions(status_filter="closed")[0]
         self.assertEqual(closed_pos["status"], "closed_ratchet")
         self.assertAlmostEqual(closed_pos["exit_price"], 10.10)
-        # Net PnL is positive because 50% scale-out was banked at 1.5R!
+        # Net PnL is positive because 50% scale-out was banked at 1.0R!
         self.assertGreater(closed_pos["realized_pnl"], 100.0)
 
     def test_jules_ratchet_tier2_lock_profit(self):
@@ -192,6 +193,83 @@ class TestJulesRatchetAndResistance(unittest.TestCase):
                 update_marks.update_all()
         pos2 = paper_trade.list_positions(status_filter="open")[0]
         self.assertGreaterEqual(pos2["stop_price"], 45.25)
+
+    def test_day5_profit_lock_trail(self):
+        """Day 5+ with >= +0.5R profit must raise stop to +0.25R; Day 3 must not."""
+        trade = paper_trade.open_position(
+            symbol="NVDA",
+            market="US",
+            shares=2,
+            entry=100.0,
+            stop=90.0,  # risk_per_share = 10.0
+            target=125.0,
+            source="jules_ai",
+            portfolio="jules",
+        )
+        with sqlite3.connect(self.test_db) as conn:
+            conn.execute(
+                "UPDATE paper_trade SET entry_at=? WHERE id=?",
+                ("2026-09-10T14:00:00+00:00", trade["id"]),
+            )
+            conn.commit()
+
+        # Day 3 at 106.0 (+0.60R) -> should NOT trigger profit lock
+        with patch("update_marks._now_iso", return_value="2026-09-13T15:00:00+00:00"):
+            with patch("update_marks._fetch_price", return_value=106.0):
+                update_marks.update_all()
+        pos_d3 = paper_trade.list_positions(status_filter="open")[0]
+        self.assertAlmostEqual(pos_d3["stop_price"], 90.0)
+
+        # Day 5 at 106.0 (+0.60R) -> raises stop to 100.0 + 10.0 * 0.25 = 102.50
+        with patch("update_marks._now_iso", return_value="2026-09-15T15:00:00+00:00"):
+            with patch("update_marks._fetch_price", return_value=106.0):
+                update_marks.update_all()
+        pos_d5 = paper_trade.list_positions(status_filter="open")[0]
+        self.assertAlmostEqual(pos_d5["stop_price"], 102.50)
+
+    def test_us_market_override_max_hold_days_10(self):
+        """US jules_ai closes on time stop at Day 10 while TH stays open at Day 10."""
+        us_trade = paper_trade.open_position(
+            symbol="AMD",
+            market="US",
+            shares=2,
+            entry=100.0,
+            stop=90.0,
+            target=125.0,
+            source="jules_ai",
+            portfolio="jules",
+        )
+        th_trade = paper_trade.open_position(
+            symbol="KBANK.BK",
+            market="TH",
+            shares=100,
+            entry=100.0,
+            stop=90.0,
+            target=125.0,
+            source="jules_ai",
+            portfolio="jules",
+        )
+        with sqlite3.connect(self.test_db) as conn:
+            conn.execute(
+                "UPDATE paper_trade SET entry_at=? WHERE id IN (?, ?)",
+                ("2026-09-01T14:00:00+00:00", us_trade["id"], th_trade["id"]),
+            )
+            conn.commit()
+
+        # Seed MFE = 104.0 (+0.4R) on Day 2 so velocity_stall_days=8 does not preempt max_hold_days
+        with patch("update_marks._now_iso", return_value="2026-09-03T15:00:00+00:00"):
+            with patch("update_marks._fetch_price", return_value=104.0):
+                update_marks.update_all()
+
+        # Day 10 at -0.6R (94.0): US max_hold_days=10 closes; TH max_hold_days=12 stays open
+        with patch("update_marks._now_iso", return_value="2026-09-11T15:00:00+00:00"):
+            with patch("update_marks._fetch_price", return_value=94.0):
+                update_marks.update_all()
+
+        open_syms = [p["symbol"] for p in paper_trade.list_positions(status_filter="open")]
+        closed_syms = [p["symbol"] for p in paper_trade.list_positions(status_filter="closed")]
+        self.assertIn("AMD", closed_syms)
+        self.assertIn("KBANK.BK", open_syms)
 
 
 if __name__ == "__main__":

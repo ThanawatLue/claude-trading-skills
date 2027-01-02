@@ -859,6 +859,25 @@ def _build_primary_tasks(market: str) -> list[tuple[list[str], int, dict | None]
                     60,
                     None,
                 ),
+                # 6b. Market Top Detector (US, free yfinance mode)
+                (
+                    [
+                        sys.executable,
+                        os.path.join(
+                            BASE_DIR,
+                            "skills",
+                            "market-top-detector",
+                            "scripts",
+                            "market_top_detector.py",
+                        ),
+                        "--use-yf",
+                        "--static-basket",
+                        "--output-dir",
+                        REPORTS_DIR,
+                    ],
+                    120,
+                    None,
+                ),
                 # 7. Macro Regime Detector (US, yfinance zero-quota)
                 (
                     [
@@ -2170,9 +2189,18 @@ def api_signal_results():
             auto_candidates = auto_paper.eligible_signals(conn, auto_config)
             auto_diagnostics = auto_paper.explain_candidates(conn, auto_config)
             replacement_review = auto_paper.replacement_review(conn, auto_config)
+            auto_skipped = auto_diagnostics.get("skipped") or []
+            skip_reason_counts: dict[str, int] = {}
+            for item in auto_skipped:
+                for reason in item.get("reasons") or []:
+                    key = str(reason)
+                    skip_reason_counts[key] = skip_reason_counts.get(key, 0) + 1
             auto_paper_summary = {
                 "eligible": len(auto_candidates),
                 "candidates": auto_candidates[:5],
+                "regime": auto_diagnostics.get("regime"),
+                "skipped": auto_skipped,
+                "skip_reason_counts": skip_reason_counts,
                 "diagnostics": auto_diagnostics,
                 "replacement_review": replacement_review,
                 "config": {

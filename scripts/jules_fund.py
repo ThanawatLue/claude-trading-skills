@@ -269,8 +269,8 @@ def execute_buy(
         "fee_bps": fee_bps,
         "entry_rule": "jules_two_tier_momentum",
         "use_scale_out": True,
-        "scale_out_r": 1.5,
-        "scale_out_fraction": float(base_trace.get("scale_out_fraction", 0.33)),
+        "scale_out_r": float(base_trace.get("scale_out_r", 1.0)),
+        "scale_out_fraction": float(base_trace.get("scale_out_fraction", 0.5)),
         "ratchet_tiers": base_trace.get("ratchet_tiers")
         or [[0.85, -0.35], [1.15, 0.10], [2.0, 1.0]],
     }
@@ -360,9 +360,25 @@ def execute_sell(
     return closed
 
 
-def process_orders_queue(market: str = "TH") -> list[dict[str, Any]]:
+def process_orders_queue(
+    market: str = "TH", now_dt: datetime | None = None
+) -> list[dict[str, Any]]:
     """Scan and process pending order files submitted by Jules via GitHub."""
     market_clean = market.upper()
+    from scripts.market_calendar import is_market_holiday, market_local_date
+
+    effective_now = now_dt or datetime.now(timezone.utc)
+    if effective_now.tzinfo is None:
+        effective_now = effective_now.replace(tzinfo=timezone.utc)
+    local_d = market_local_date(effective_now, market=market_clean)
+    if is_market_holiday(local_d, market=market_clean):
+        logger.info(
+            "%s market closed for holiday (%s); deferring pending orders without quarantining.",
+            market_clean,
+            local_d.isoformat(),
+        )
+        return []
+
     orders_dir, processed_dir, quarantine_dir = get_orders_dirs(market_clean)
     orders_dir.mkdir(parents=True, exist_ok=True)
     processed_dir.mkdir(parents=True, exist_ok=True)
@@ -395,12 +411,11 @@ def process_orders_queue(market: str = "TH") -> list[dict[str, Any]]:
             if expires_at:
                 try:
                     exp_dt = datetime.fromisoformat(expires_at)
-                    now_utc = datetime.now(timezone.utc)
                     if exp_dt.tzinfo is None:
                         exp_dt = exp_dt.replace(tzinfo=timezone.utc)
-                    if now_utc > exp_dt:
+                    if effective_now > exp_dt:
                         raise ValueError(
-                            f"Order expired at {expires_at} (current time: {now_utc.isoformat()})"
+                            f"Order expired at {expires_at} (current time: {effective_now.isoformat()})"
                         )
                 except Exception as exp_err:
                     raise ValueError(f"TTL validation failed: {exp_err}")

@@ -118,6 +118,12 @@ def test_sync_propagates_market_overrides_and_accuracy_flags(tmp_path: Path) -> 
     assert paper["use_nvdr_filter"] is True
     assert paper["use_calibrated_prior"] is True
     assert paper["calibration_min_samples"] == 10
+    jules = paper["source_rules"]["jules_ai"]
+    assert jules["scale_out_r"] == 1.0
+    assert jules["scale_out_fraction"] == 0.5
+    assert jules["max_hold_days"] == 12
+    assert jules["profit_lock_days"] == 5
+    assert jules["market_overrides"]["US"]["max_hold_days"] == 10
     assert paper["source_rules"]["vcp-screener"]["ratchet_tiers"] == [[2.0, 1.0]]
     assert paper["source_rules"]["canslim-screener"]["ratchet_tiers"] == [[2.0, 1.0]]
     assert paper["source_rules"]["thai-swing-dip"]["stop_pct_min"] >= 4.5

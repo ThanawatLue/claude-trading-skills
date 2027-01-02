@@ -155,8 +155,14 @@ auto_paper:
       time_stop_min_r: -0.5
       velocity_stall_days: 8
       velocity_min_mfe_r: 0.3
+      profit_lock_days: 5
+      profit_lock_min_r: 0.5
+      profit_lock_stop_r: 0.25
       ratchet_tiers:
         - [2.0, 1.0]
+      market_overrides:
+        US:
+          max_hold_days: 10
     canslim-screener:
       min_score: 75
       max_new_per_run: 2
@@ -187,13 +193,16 @@ auto_paper:
       stop_pct_min: 5.0
       stop_pct_cap: 7.5
       use_scale_out: true
-      scale_out_r: 1.5
-      scale_out_fraction: 0.33
+      scale_out_r: 1.0
+      scale_out_fraction: 0.5
       take_profit_r: 2.5
-      max_hold_days: 15
+      max_hold_days: 12
       time_stop_min_r: -0.5
       velocity_stall_days: 8
       velocity_min_mfe_r: 0.3
+      profit_lock_days: 5
+      profit_lock_min_r: 0.5
+      profit_lock_stop_r: 0.25
       ratchet_tiers:
         - [0.85, -0.35]
         - [1.15, 0.10]
@@ -201,6 +210,9 @@ auto_paper:
       early_fakeout_enabled: true
       early_fakeout_vol_ratio: 0.40
       early_fakeout_max_mfe_r: 0.20
+      market_overrides:
+        US:
+          max_hold_days: 10
 
 paper_exit_rules:
   thai-swing-dip:
@@ -232,9 +244,15 @@ paper_exit_rules:
     time_stop_min_r: -0.5
     velocity_stall_days: 8
     velocity_min_mfe_r: 0.3
+    profit_lock_days: 5
+    profit_lock_min_r: 0.5
+    profit_lock_stop_r: 0.25
     early_fakeout_enabled: true
     early_fakeout_vol_ratio: 0.40
     early_fakeout_max_mfe_r: 0.20
+    market_overrides:
+      US:
+        max_hold_days: 10
   canslim-screener:
     take_profit_r: 2.5
     use_scale_out: true
@@ -251,13 +269,16 @@ paper_exit_rules:
     early_fakeout_max_mfe_r: 0.20
   jules_ai:
     use_scale_out: true
-    scale_out_r: 1.5
-    scale_out_fraction: 0.33
+    scale_out_r: 1.0
+    scale_out_fraction: 0.5
     take_profit_r: 2.5
-    max_hold_days: 15
+    max_hold_days: 12
     time_stop_min_r: -0.5
     velocity_stall_days: 8
     velocity_min_mfe_r: 0.3
+    profit_lock_days: 5
+    profit_lock_min_r: 0.5
+    profit_lock_stop_r: 0.25
     ratchet_tiers:
       - [0.85, -0.35]
       - [1.15, 0.10]
@@ -265,3 +286,6 @@ paper_exit_rules:
     early_fakeout_enabled: true
     early_fakeout_vol_ratio: 0.40
     early_fakeout_max_mfe_r: 0.20
+    market_overrides:
+      US:
+        max_hold_days: 10
